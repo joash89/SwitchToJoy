@@ -11,7 +11,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   state.queues.forEach((q,i)=>{q.name=games[i]});
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
-  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length}))}
+  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0)}))}
   function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients)c.write(msg)}
   function expire(){
     let changed=false;

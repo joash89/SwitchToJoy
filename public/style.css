@@ -5,3 +5,5 @@
 .warning{background:#fff3db;color:#76500c;border-radius:12px;padding:12px;margin-top:18px;font-size:14px}.countdown{font-size:32px;font-weight:800;color:#4933cb;font-variant-numeric:tabular-nums}
 
 .games{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:540px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.totalsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
