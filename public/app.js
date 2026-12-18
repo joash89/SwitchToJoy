@@ -1,15 +1,14 @@
 const app=document.querySelector('#app');
 const staff=location.pathname==='/staff';
+if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><span class="mark">Q</span>Game Queue</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
-  <h1>Staff dashboard</h1><p>Manage game queues and QR entry points.</p>
+  <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
-  <div class="field">Mobile QR base URL</div><input id="base" type="url" value="${location.origin}" style="width:100%;padding:12px;border:1px solid #d8dce7;border-radius:10px">
-  <p class="muted">Enter a server URL accessible from phones. On a local network, use your computer’s network address.</p>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <div class="foot"><a href="/">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
@@ -21,8 +20,7 @@ function shell(){
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
   `);
-  if(staff){document.querySelector('#base').addEventListener('change',renderQueues)}
-  else{
+  if(!staff){
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
     document.querySelector('#plus').onclick=()=>{pax=Math.min(4,pax+1);renderForm()};
     document.querySelector('#take').onclick=take;
@@ -42,10 +40,8 @@ function renderQueues(){
     const coupons=queues.reduce((sum,q)=>sum+q.earnedCoupons,0);
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
-    const base=document.querySelector('#base').value.replace(/\/$/,'');
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      const link=base+'/?game='+(i+1);
-      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div><div><img class="qr" alt="${q.name} QR entry" src="/api/qr?text=${encodeURIComponent(link)}"><div class="muted">Scan to get a ticket</div></div></article>`;
+      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div></article>`;
     }).join('');
     document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;

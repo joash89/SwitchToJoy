@@ -23,3 +23,18 @@
 
 /* Prevent double-tap zoom while retaining pinch zoom. */
 html,body,button,a,input{touch-action:manipulation}
+
+.staff-page main{max-width:1100px}
+.staff-page .staffgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.staff-page .staffrow{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:20px;min-width:0}
+.staff-page .staffgame{min-width:0}
+.staff-page .staffdetails{min-width:0}
+.staff-page .staffrow .primary{width:100%;margin-top:10px}
+@media(max-width:560px){
+ .staff-page .staffgrid{gap:8px}
+ .staff-page .staffrow{padding:10px;gap:8px}
+ .staff-page .staffgame{flex-direction:column;align-items:flex-start;gap:6px}
+ .staff-page .gameicon{width:100%;height:auto;aspect-ratio:16/9}
+ .staff-page .staffrow .number{font-size:22px}
+ .staff-page .staffrow .primary{padding:10px 4px}
+}
