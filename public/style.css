@@ -7,3 +7,5 @@
 .games{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:540px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .totalsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+
+[hidden]{display:none!important}.issued{margin-top:20px;text-align:center;padding:28px}.issued .number{font-size:clamp(48px,12vw,80px);margin:12px 0}.issued .countdown{font-size:42px;margin:8px 0}.issued .primary{margin-top:14px}
