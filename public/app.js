@@ -11,7 +11,7 @@ function shell(){
   <p class="muted">Enter a server URL accessible from phones. On a local network, use your computer’s network address.</p>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <div class="foot"><a href="/">Customer page</a></div>`:`
-  <section class="hero"><div class="eyebrow">Live queue</div><h1>Game queues</h1><p>View live calls and take a ticket for your game.</p></section>
+  <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Grab your ticket now to secure your spot in the game.</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
   <section class="panel"><h2>Get a ticket</h2><p>5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
