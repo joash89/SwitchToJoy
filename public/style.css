@@ -65,3 +65,5 @@ a{color:#971430}
 .issued[data-state="called"]{background:#defaf7;border-color:#35bcb2;color:#075e58}
 .issued[data-state="called"] .countdown{color:#087d74}
 @media(max-width:480px){.brand-logo{width:58px;height:44px}.brand{gap:8px;font-size:18px;letter-spacing:-.7px}}
+
+.queueheading{display:flex;align-items:center;gap:9px}.queueheading img{width:46px;height:34px;object-fit:cover;border-radius:7px;flex-shrink:0}@media(max-width:480px){.queueheading img{width:36px;height:28px}.queueheading{gap:6px}.queueheading .eyebrow{letter-spacing:.7px}}

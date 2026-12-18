@@ -6,7 +6,7 @@ const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 const rm=n=>n+' coupons';
 function shell(){
-  app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="/images/agape-logo.png" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
+  app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="/images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
@@ -28,7 +28,7 @@ function shell(){
   }
 }
 function renderForm(){
-  document.querySelector('#games').innerHTML=[0,1,2,3].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="/images/${gameImages[i]}" alt=""><span>${gameNames[i]}</span></button>`).join('');
+  document.querySelector('#games').innerHTML=[0,1,2,3].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="/images/${gameImages[i]}?v=22" alt=""><span>${gameNames[i]}</span></button>`).join('');
   document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{game=Number(b.dataset.game);renderForm()});
   document.querySelector('#pax').textContent=pax;
   document.querySelector('#total').textContent=rm(pax*5);
@@ -41,7 +41,7 @@ function renderQueues(){
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div></article>`;
+      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div></article>`;
     }).join('');
     document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
@@ -49,7 +49,7 @@ function renderQueues(){
       catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
     });
   }else{
-    document.querySelector('#cards').innerHTML=queues.map(q=>`<article class="queue"><div class="eyebrow">${q.name}</div><strong>${q.now||'—'}</strong><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
+    document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="/images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><strong>${q.now||'—'}</strong><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
   }
 }
 async function post(url,body){
