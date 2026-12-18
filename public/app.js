@@ -73,8 +73,10 @@ function showReceipt(){
   document.querySelector('.hero').hidden=true;
   document.querySelector('header').after(panel);
   panel.hidden=false;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/">Back to home</a></div></section>`;
-  document.querySelector('#homeLink').onclick=()=>localStorage.removeItem('switchToJoyTicket');
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
+  document.querySelector('#homeLink').onclick=()=>{
+    if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
+  };
   document.querySelector('#cancelTicket').onclick=async()=>{
     if(!confirm('Cancel this ticket? You will lose your place in the queue.'))return;
     const button=document.querySelector('#cancelTicket');button.disabled=true;
@@ -91,6 +93,17 @@ function showReceipt(){
     document.querySelector('#cards').parentElement.hidden=false;
   };
   updateCountdown();
+}
+function showHomeResume(){
+  if(!receipt)return;
+  document.querySelector('#ticketForm').hidden=true;
+  const banner=document.createElement('section');
+  banner.id='resumeBanner';banner.className='panel';
+  banner.innerHTML=`<h2>Your saved ticket</h2><p>Ticket ${receipt.number}</p><button class="primary" id="resumeTicket">Resume my ticket</button>`;
+  document.querySelector('.hero').after(banner);
+  document.querySelector('#resumeTicket').onclick=()=>{
+    banner.remove();history.replaceState(null,'','/');showReceipt();refreshTicket();
+  };
 }
 function updateCountdown(){
   if(!receipt||staff)return;
@@ -119,7 +132,10 @@ async function refreshTicket(){
   try{
     const response=await fetch('/api/tickets/'+number);
     if(response.status===404){
-      if(receipt?.number===number){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');updateCountdown()}
+      if(receipt?.number===number){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');
+        if(document.querySelector('#resumeBanner')){
+          document.querySelector('#resumeBanner').remove();document.querySelector('#ticketForm').hidden=false;receipt=null;
+        }else updateCountdown()}
       return;
     }
     if(!response.ok)return;
@@ -136,7 +152,12 @@ if(!staff){
     const old=sessionStorage.getItem('switchToJoyTicket');
     if(old&&!localStorage.getItem('switchToJoyTicket'))localStorage.setItem('switchToJoyTicket',old);
     sessionStorage.removeItem('switchToJoyTicket');
-    const saved=JSON.parse(localStorage.getItem('switchToJoyTicket'));if(saved?.number&&saved?.created){receipt=saved;showReceipt();refreshTicket()}}catch{}
+    const saved=JSON.parse(localStorage.getItem('switchToJoyTicket'));
+    if(saved?.number&&saved?.created){
+      receipt=saved;
+      if(new URLSearchParams(location.search).has('home'))showHomeResume();else showReceipt();
+      refreshTicket();
+    }}catch{}
 }
 const stream=new EventSource('/events');
 stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
