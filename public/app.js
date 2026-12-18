@@ -16,7 +16,7 @@ function shell(){
   <div class="field">Number of players</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div><div id="receipt"></div></section>
-  <div class="foot"><a href="/staff">Staff dashboard</a></div>`);
+  `);
   if(staff){document.querySelector('#base').addEventListener('change',renderQueues)}
   else{
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
