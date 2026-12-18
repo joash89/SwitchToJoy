@@ -16,6 +16,7 @@ function shell(){
   <section class="panel"><h2>Get a ticket</h2><p>5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
   <div class="field">Number of players</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
+  <p class="warning">⚠ Your ticket is valid for 5 minutes while waiting. If your number is not called in time, it expires automatically.</p>
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div><div id="receipt"></div></section>
   `);
@@ -61,13 +62,37 @@ async function take(){
   try{
     receipt=await post('/api/tickets',{game,pax});
     document.querySelector('#error').textContent='';
-    document.querySelector('#receipt').innerHTML=`<div class="ticket"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div class="muted">Keep this number and watch for your call.</div></div>`;
+    document.querySelector('#receipt').innerHTML=`<div class="ticket"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div></div>`;
+    updateCountdown();refreshTicket();
   }catch(e){document.querySelector('#error').textContent=e.message}
   finally{busy=false;b.disabled=false}
 }
+function updateCountdown(){
+  if(!receipt||staff)return;
+  const status=document.querySelector('#ticketStatus'), timer=document.querySelector('#countdown');
+  if(!status||!timer)return;
+  if(receipt.status==='called'){status.textContent='Your number is called. Please proceed to the game.';timer.textContent='';return}
+  if(receipt.status==='expired'){status.textContent='Ticket expired. Please get a new ticket.';timer.textContent='00:00';return}
+  if(receipt.status==='completed'){status.textContent='Ticket completed.';timer.textContent='';return}
+  const seconds=Math.max(0,Math.ceil((Date.parse(receipt.created)+300000-Date.now())/1000));
+  status.textContent='Time remaining to be called';
+  timer.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  if(seconds===0)refreshTicket();
+}
+async function refreshTicket(){
+  if(!receipt)return;
+  const number=receipt.number;
+  try{
+    const response=await fetch('/api/tickets/'+number);
+    if(!response.ok)return;
+    const ticket=await response.json();
+    if(receipt?.number===number){receipt=ticket; if(ticket.status!=='waiting')updateCountdown()}
+  }catch{}
+}
+setInterval(updateCountdown,1000);
 const selected=Number(new URLSearchParams(location.search).get('game'));
 if(selected>=1&&selected<=3&&Number.isInteger(selected))game=selected-1;
 shell();
 const stream=new EventSource('/events');
-stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues()};
+stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
 stream.onerror=()=>{connected=false;const el=document.querySelector('#live');el.textContent='Reconnecting';el.className='live offline'};
