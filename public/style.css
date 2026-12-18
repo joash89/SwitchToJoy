@@ -40,3 +40,28 @@ html,body,button,a,input{touch-action:manipulation}
 }
 
 .brand{display:flex;align-items:center;gap:10px}.brand-logo{width:46px;height:38px;object-fit:contain;display:block}
+
+/* Christmas Carnival palette */
+body{background:#fff4f3;color:#391c24}
+.brand{color:#850e28;gap:12px}
+.brand-logo{width:72px;height:54px;flex-shrink:0}
+.hero{background:linear-gradient(125deg,#790d29,#b31b38);color:#fff}
+.hero p{color:#ffe1e5}
+.queue,.panel,.staffrow{border-color:#efd1d5;background:#fffdfc}
+p,.muted{color:#76545d}
+button{border-color:#e5bdc4;color:#68152a}
+button.selected{background:#ffe4e7;border-color:#ad1736;color:#870e29}
+.primary{background:#a41132;color:#fff}
+.primary:hover:not(:disabled){background:#850d28}
+.total{background:#ffe8eb}
+.total strong,.countdown{color:#9c1432}
+a{color:#971430}
+.live{background:#fce2e6;color:#8b1230}
+.live.offline{background:#fff0d9;color:#855000}
+.ticket{background:#fff1f2;border-color:#eab4be}
+.staffrow.no-waiting{background:#fffafa}
+.staffrow.has-waiting{background:#e9fbf7;border-color:#27a99d}
+.issued[data-state="waiting"]{background:#fff0f0;border-color:#f3a4a4;color:#862323}
+.issued[data-state="called"]{background:#defaf7;border-color:#35bcb2;color:#075e58}
+.issued[data-state="called"] .countdown{color:#087d74}
+@media(max-width:480px){.brand-logo{width:58px;height:44px}.brand{gap:8px;font-size:18px;letter-spacing:-.7px}}
