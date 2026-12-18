@@ -9,3 +9,10 @@
 .totalsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 
 [hidden]{display:none!important}.issued{margin-top:20px;text-align:center;padding:28px}.issued .number{font-size:clamp(48px,12vw,80px);margin:12px 0}.issued .countdown{font-size:42px;margin:8px 0}.issued .primary{margin-top:14px}
+
+.issued[data-state="waiting"]{background:#fff0f0;border-color:#f3a4a4;color:#862323}
+.issued[data-state="waiting"] .number,.issued[data-state="waiting"] .eyebrow{color:#b42328}
+.issued[data-state="called"]{background:#defaf7;border-color:#35bcb2;color:#075e58}
+.issued[data-state="called"] .number,.issued[data-state="called"] .eyebrow,.issued[data-state="called"] .countdown{color:#087d74}
+.issued[data-state="waiting"] .muted,.issued[data-state="called"] .muted{color:inherit}
+.issued[data-state="waiting"] .countdown{display:none}

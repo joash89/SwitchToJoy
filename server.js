@@ -9,6 +9,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   let state=dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh();
   while(state.queues.length<games.length)state.queues.push({name:games[state.queues.length],next:1,tickets:[]});
   state.queues.forEach((q,i)=>{q.name=games[i]});
+  state.queues.forEach(q=>q.tickets.forEach(t=>{if(t.status==='called'&&!t.calledAt)t.calledAt=new Date(now()).toISOString()}));
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
   function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0)}))}
@@ -16,7 +17,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   function expire(){
     let changed=false;
     for(const q of state.queues)for(const t of q.tickets){
-      if(t.status==='waiting' && now()-Date.parse(t.created)>=WAIT_MS){t.status='expired';changed=true}
+      if(t.status==='called' && now()-Date.parse(t.calledAt)>=WAIT_MS){t.status='expired';changed=true}
     }
     if(changed){save();broadcast()}
   }
@@ -54,7 +55,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
           q.tickets.push(ticket);save();broadcast();return json(res,201,ticket);
         }
         const current=q.tickets.find(t=>t.status==='called');if(current)current.status='completed';
-        const next=q.tickets.find(t=>t.status==='waiting');if(next)next.status='called';
+        const next=q.tickets.find(t=>t.status==='waiting');if(next){next.status='called';next.calledAt=new Date(now()).toISOString()}
         save();broadcast();return json(res,200,{now:next?.number||null});
       }
       if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png'].includes(url.pathname)){

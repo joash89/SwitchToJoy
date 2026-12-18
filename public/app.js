@@ -17,7 +17,7 @@ function shell(){
   <section class="panel" id="ticketForm"><h2>Get a ticket</h2><p>5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
   <div class="field">Number of players</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
-  <p class="warning">⚠ Your ticket is valid for 5 minutes while waiting. If your number is not called in time, it expires automatically.</p>
+  <p class="warning">⚠ Once your number is called, you have 5 minutes to proceed to the game.</p>
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
   `);
@@ -89,11 +89,13 @@ function updateCountdown(){
   if(!receipt||staff)return;
   const status=document.querySelector('#ticketStatus'), timer=document.querySelector('#countdown');
   if(!status||!timer)return;
-  if(receipt.status==='called'){status.textContent='Your number is called. Please proceed to the game.';timer.textContent='';return}
+  const card=document.querySelector('.issued');
+  card.dataset.state=receipt.status;
+  if(receipt.status==='waiting'){status.textContent='Waiting for your number to be called. Your 5-minute timer will start when you are called.';timer.textContent='';return}
   if(receipt.status==='expired'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket expired. Please get a new ticket.';timer.textContent='00:00';return}
   if(receipt.status==='completed'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket completed.';timer.textContent='';return}
-  const seconds=Math.max(0,Math.ceil((Date.parse(receipt.created)+300000-Date.now())/1000));
-  status.textContent='Time remaining to be called';
+  const seconds=Math.max(0,Math.ceil((Date.parse(receipt.calledAt)+300000-Date.now())/1000));
+  status.textContent='Your number is called. Please proceed to the game. Time remaining:';
   timer.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
   if(seconds===0)refreshTicket();
 }
@@ -104,7 +106,7 @@ async function refreshTicket(){
     const response=await fetch('/api/tickets/'+number);
     if(!response.ok)return;
     const ticket=await response.json();
-    if(receipt?.number===number){receipt=ticket;sessionStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); if(ticket.status!=='waiting')updateCountdown()}
+    if(receipt?.number===number){receipt=ticket;sessionStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
   }catch{}
 }
 setInterval(updateCountdown,1000);

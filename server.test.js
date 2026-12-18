@@ -32,7 +32,7 @@ test('QR output has expected dimensions and limits',()=>{
   assert.match(qrSvg('http://localhost:3000/'),/viewBox="0 0 41 41"/);
   assert.throws(()=>qrMatrix('x'.repeat(79)));
 });
-test('waiting tickets expire after five minutes and cannot be called',async()=>{
+test('five-minute expiry begins only when called',async()=>{
   let clock=Date.now();
   const server=createApp({dataFile:null,now:()=>clock});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -40,6 +40,9 @@ test('waiting tickets expire after five minutes and cannot be called',async()=>{
   try{
     const post=async(p,body)=>(await fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
     const ticket=await post('/api/tickets',{game:0,pax:1});
+    clock+=300000;
+    assert.equal((await (await fetch(base+'/api/tickets/'+ticket.number)).json()).status,'waiting');
+    assert.equal((await post('/api/next',{game:0})).now,ticket.number);
     clock+=300000;
     assert.equal((await (await fetch(base+'/api/tickets/'+ticket.number)).json()).status,'expired');
     assert.equal((await post('/api/next',{game:0})).now,null);
