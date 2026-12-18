@@ -2,11 +2,12 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 const {qrSvg}=require('./qr');
-const games=['Mario Kart','Sports','Pico Park'];
+const games=['Mario Kart','Sports','Pico Park','Rabbids'];
 function fresh(){return {queues:games.map(name=>({name,next:1,tickets:[]}))}}
 const WAIT_MS=5*60*1000;
 function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   let state=dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh();
+  while(state.queues.length<games.length)state.queues.push({name:games[state.queues.length],next:1,tickets:[]});
   state.queues.forEach((q,i)=>{q.name=games[i]});
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
@@ -24,7 +25,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
     try{
       const url=new URL(req.url,'http://localhost');
       expire();
-      if(req.method==='GET'&&/^\/api\/tickets\/G[1-3]-\d+$/.test(url.pathname)){
+      if(req.method==='GET'&&/^\/api\/tickets\/G[1-4]-\d+$/.test(url.pathname)){
         const number=url.pathname.split('/').pop();
         const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number);
         return json(res,ticket?200:404,ticket||{error:'Ticket not found'});
@@ -56,7 +57,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         const next=q.tickets.find(t=>t.status==='waiting');if(next)next.status='called';
         save();broadcast();return json(res,200,{now:next?.number||null});
       }
-      if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png'].includes(url.pathname)){
+      if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png'].includes(url.pathname)){
         res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public',url.pathname)));
       }
       if(req.method==='GET'&&['/','/staff','/app.js','/style.css'].includes(url.pathname)){

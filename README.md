@@ -1,6 +1,6 @@
 # Game Queue
 
-A mobile-first realtime ticket system for three games. Each player costs 5 coupons. Staff can call the next ticket and display QR codes for each game. Tickets are stored in data.json.
+A mobile-first realtime ticket system for four games. Each player costs 5 coupons. Staff can call the next ticket and display QR codes for each game. Tickets are stored in data.json.
 
 ## Run locally
 

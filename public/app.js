@@ -1,7 +1,7 @@
 const app=document.querySelector('#app');
 const staff=location.pathname==='/staff';
-const gameNames=['Mario Kart','Sports','Pico Park'];
-const gameImages=['mario-kart.png','sports.png','pico-park.png'];
+const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
+const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 const rm=n=>n+' coupons';
 function shell(){
@@ -29,7 +29,7 @@ function shell(){
   }
 }
 function renderForm(){
-  document.querySelector('#games').innerHTML=[0,1,2].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="/images/${gameImages[i]}" alt=""><span>${gameNames[i]}</span></button>`).join('');
+  document.querySelector('#games').innerHTML=[0,1,2,3].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="/images/${gameImages[i]}" alt=""><span>${gameNames[i]}</span></button>`).join('');
   document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{game=Number(b.dataset.game);renderForm()});
   document.querySelector('#pax').textContent=pax;
   document.querySelector('#total').textContent=rm(pax*5);
@@ -91,7 +91,7 @@ async function refreshTicket(){
 }
 setInterval(updateCountdown,1000);
 const selected=Number(new URLSearchParams(location.search).get('game'));
-if(selected>=1&&selected<=3&&Number.isInteger(selected))game=selected-1;
+if(selected>=1&&selected<=4&&Number.isInteger(selected))game=selected-1;
 shell();
 const stream=new EventSource('/events');
 stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
