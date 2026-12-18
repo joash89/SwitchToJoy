@@ -64,3 +64,17 @@ test('canceled tickets are skipped by staff calls',async()=>{
     assert.equal(queues[0].earnedCoupons,0);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
 });
+test('reset requires the password and clears all queues',async()=>{
+  const server=createApp({dataFile:null});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const post=async(p,body)=>fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  try{
+    await post('/api/tickets',{game:0,pax:2});
+    assert.equal((await post('/api/reset',{password:'wrong'})).status,403);
+    assert.equal((await (await fetch(base+'/api/queues')).json())[0].waiting,1);
+    assert.equal((await post('/api/reset',{password:'123456'})).status,200);
+    assert.equal((await (await fetch(base+'/api/queues')).json())[0].waiting,0);
+    assert.equal((await (await post('/api/tickets',{game:0,pax:1})).json()).number,'G1-001');
+  }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
+});

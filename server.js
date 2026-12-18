@@ -28,7 +28,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
       expire();
       if(req.method==='GET'&&/^\/api\/tickets\/G[1-4]-\d+$/.test(url.pathname)){
         const number=url.pathname.split('/').pop();
-        const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number);
+        const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number&&(!url.searchParams.has('created')||t.created===url.searchParams.get('created')));
         return json(res,ticket?200:404,ticket||{error:'Ticket not found'});
       }
       if(req.method==='GET'&&url.pathname==='/events'){
@@ -39,7 +39,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
       }
       if(req.method==='POST'&&/^\/api\/tickets\/G[1-4]-\d+\/cancel$/.test(url.pathname)){
         const number=url.pathname.split('/')[3];
-        const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number);
+        const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number&&(!url.searchParams.has('created')||t.created===url.searchParams.get('created')));
         if(!ticket)return json(res,404,{error:'Ticket not found'});
         if(ticket.status==='canceled')return json(res,200,ticket);
         if(!['waiting','called'].includes(ticket.status))return json(res,409,{error:'Ticket can no longer be canceled'});
@@ -51,9 +51,13 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         if(!/^https?:\/\//.test(value))return json(res,400,{error:'Invalid URL'});
         res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(qrSvg(value));
       }
-      if(req.method==='POST'&&['/api/tickets','/api/next'].includes(url.pathname)){
+      if(req.method==='POST'&&['/api/tickets','/api/next','/api/reset'].includes(url.pathname)){
         let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Request too large'})}
         let input;try{input=JSON.parse(body)}catch{return json(res,400,{error:'Invalid request'})}
+        if(url.pathname==='/api/reset'){
+          if(input?.password!=='123456')return json(res,403,{error:'Incorrect reset password'});
+          state=fresh();save();broadcast();return json(res,200,{ok:true});
+        }
         const q=state.queues[input.game];
         if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
         if(url.pathname==='/api/tickets'){

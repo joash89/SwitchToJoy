@@ -10,6 +10,8 @@ function shell(){
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Queue reset</h2><p>Clear all tickets and completed totals for every game. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
+  <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear all queues and totals.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
   <div class="foot"><a href="/">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
@@ -20,6 +22,18 @@ function shell(){
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
   `);
+  if(staff){
+    const dialog=document.querySelector('#resetDialog'),form=document.querySelector('#resetForm');
+    document.querySelector('#resetOpen').onclick=()=>{form.reset();document.querySelector('#resetError').textContent='';dialog.showModal()};
+    document.querySelector('#resetClose').onclick=()=>dialog.close();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+      try{await post('/api/reset',{password:document.querySelector('#resetPassword').value});dialog.close();form.reset()}
+      catch(err){document.querySelector('#resetError').textContent=err.message}
+      finally{submit.disabled=false}
+    };
+  }
   if(!staff){
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
     document.querySelector('#plus').onclick=()=>{pax=Math.min(4,pax+1);renderForm()};
@@ -81,7 +95,7 @@ function showReceipt(){
     if(!confirm('Cancel this ticket? You will lose your place in the queue.'))return;
     const button=document.querySelector('#cancelTicket');button.disabled=true;
     try{
-      const response=await fetch('/api/tickets/'+receipt.number+'/cancel',{method:'POST'});
+      const response=await fetch('/api/tickets/'+receipt.number+'/cancel?created='+encodeURIComponent(receipt.created),{method:'POST'});
       const ticket=await response.json();
       if(!response.ok)throw Error(ticket.error||'Unable to cancel ticket');
       receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket));updateCountdown();
@@ -130,7 +144,7 @@ async function refreshTicket(){
   if(!receipt)return;
   const number=receipt.number;
   try{
-    const response=await fetch('/api/tickets/'+number);
+    const response=await fetch('/api/tickets/'+number+'?created='+encodeURIComponent(receipt.created));
     if(response.status===404){
       if(receipt?.number===number){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');
         if(document.querySelector('#resumeBanner')){
