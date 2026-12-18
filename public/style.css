@@ -18,3 +18,5 @@
 .issued[data-state="waiting"] .countdown{display:none}
 
 .cancel{margin-top:14px;background:transparent;color:inherit;border:1px solid currentColor}.issued[data-state="canceled"]{background:#f1f3f6;border-color:#c9ced8;color:#566174}
+
+.staffrow{gap:14px}.staffgame{display:flex;align-items:center;gap:12px;min-width:175px}.gameicon{width:76px;height:58px;object-fit:cover;border-radius:10px}.staffdetails{flex:1;min-width:120px}.availability{font-size:12px;font-weight:750;margin-top:5px;color:#657086}.staffrow.has-waiting{border:2px solid #27a99d;background:#e9fbf7}.has-waiting .availability{color:#08776e}.has-waiting .primary{background:#087d74}.no-waiting .gameicon{opacity:.8}@media(max-width:560px){.staffrow{align-items:flex-start}.staffgame{width:100%}.staffrow .qr{width:88px;height:88px}}

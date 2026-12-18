@@ -57,7 +57,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         const q=state.queues[input.game];
         if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
         if(url.pathname==='/api/tickets'){
-          if(!Number.isInteger(input.pax)||input.pax<1||input.pax>100)return json(res,400,{error:'Pax must be 1–100'});
+          if(!Number.isInteger(input.pax)||input.pax<1||input.pax>4)return json(res,400,{error:'Pax must be 1–4'});
           const number='G'+(input.game+1)+'-'+String(q.next++).padStart(3,'0');
           const ticket={number,pax:input.pax,total:input.pax*5,status:'waiting',created:new Date(now()).toISOString()};
           q.tickets.push(ticket);save();broadcast();return json(res,201,ticket);

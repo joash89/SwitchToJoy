@@ -16,7 +16,7 @@ function shell(){
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
   <section class="panel" id="ticketForm"><h2>Get a ticket</h2><p>5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
-  <div class="field">Number of players</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
+  <div class="field">Number of players (max 4)</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
   <p class="warning">⚠ Once your number is called, you have 5 minutes to proceed to the game.</p>
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
@@ -24,7 +24,7 @@ function shell(){
   if(staff){document.querySelector('#base').addEventListener('change',renderQueues)}
   else{
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
-    document.querySelector('#plus').onclick=()=>{pax=Math.min(100,pax+1);renderForm()};
+    document.querySelector('#plus').onclick=()=>{pax=Math.min(4,pax+1);renderForm()};
     document.querySelector('#take').onclick=take;
     renderForm();
   }
@@ -35,7 +35,7 @@ function renderForm(){
   document.querySelector('#pax').textContent=pax;
   document.querySelector('#total').textContent=rm(pax*5);
   document.querySelector('#minus').disabled=pax===1;
-  document.querySelector('#plus').disabled=pax===100;
+  document.querySelector('#plus').disabled=pax===4;
 }
 function renderQueues(){
   if(staff){
@@ -45,7 +45,7 @@ function renderQueues(){
     const base=document.querySelector('#base').value.replace(/\/$/,'');
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
       const link=base+'/?game='+(i+1);
-      return `<article class="staffrow"><div><div class="eyebrow">${q.name}</div><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>Call next</button></div><div><img class="qr" alt="${q.name} QR entry" src="/api/qr?text=${encodeURIComponent(link)}"><div class="muted">Scan to get a ticket</div></div></article>`;
+      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div><div><img class="qr" alt="${q.name} QR entry" src="/api/qr?text=${encodeURIComponent(link)}"><div class="muted">Scan to get a ticket</div></div></article>`;
     }).join('');
     document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;

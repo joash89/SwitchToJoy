@@ -22,6 +22,7 @@ test('independent queues, totals, calling and live updates',async()=>{
     assert.equal((await post('/api/tickets',{game:3,pax:2}))[1].number,'G4-001');
     assert.equal((await post('/api/next',{game:3}))[1].now,'G4-001');
     assert.equal((await post('/api/tickets',{game:0,pax:0}))[0],400);
+    assert.equal((await post('/api/tickets',{game:0,pax:5}))[0],400);
     const queues=await (await fetch(base+'/api/queues')).json();
     assert.equal(queues[1].waiting,1);assert.equal(queues[1].now,null);
     assert.equal(queues[0].completedPax,3);assert.equal(queues[0].earnedCoupons,15);
