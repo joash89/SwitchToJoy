@@ -1,0 +1,31 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createApp}=require('./server');
+const {qrMatrix,qrSvg}=require('./qr');
+test('independent queues, totals, calling and live updates',async()=>{
+  const server=createApp({dataFile:null});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const post=async(p,data)=>{const r=await fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return [r.status,await r.json()]};
+  const controller=new AbortController();
+  try{
+    const stream=await fetch(base+'/events',{signal:controller.signal});
+    const reader=stream.body.getReader();
+    assert.match(new TextDecoder().decode((await reader.read()).value),/Game 1/);
+    const [status,ticket]=await post('/api/tickets',{game:0,pax:3});
+    assert.equal(status,201);assert.equal(ticket.number,'G1-001');assert.equal(ticket.total,15);
+    assert.match(new TextDecoder().decode((await reader.read()).value),/"waiting":1/);
+    assert.equal((await post('/api/tickets',{game:1,pax:2}))[1].number,'G2-001');
+    assert.equal((await post('/api/tickets',{game:0,pax:1}))[1].number,'G1-002');
+    assert.equal((await post('/api/next',{game:0}))[1].now,'G1-001');
+    assert.equal((await post('/api/next',{game:0}))[1].now,'G1-002');
+    assert.equal((await post('/api/tickets',{game:0,pax:0}))[0],400);
+    const queues=await (await fetch(base+'/api/queues')).json();
+    assert.equal(queues[1].waiting,1);assert.equal(queues[1].now,null);
+  }finally{controller.abort();server.closeAllConnections();await new Promise(r=>server.close(r))}
+});
+test('QR output has expected dimensions and limits',()=>{
+  assert.equal(qrMatrix('http://localhost:3000/?game=1').length,33);
+  assert.match(qrSvg('http://localhost:3000/'),/viewBox="0 0 41 41"/);
+  assert.throws(()=>qrMatrix('x'.repeat(79)));
+});

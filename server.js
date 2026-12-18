@@ -1,0 +1,55 @@
+const http=require('node:http');
+const fs=require('node:fs');
+const path=require('node:path');
+const {qrSvg}=require('./qr');
+const games=['Game 1','Game 2','Game 3'];
+function fresh(){return {queues:games.map(name=>({name,next:1,tickets:[]}))}}
+function createApp({dataFile=path.join(__dirname,'data.json')}={}){
+  let state=dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh();
+  const clients=new Set();
+  function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
+  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length}))}
+  function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients)c.write(msg)}
+  function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(obj))}
+  const server=http.createServer(async(req,res)=>{
+    try{
+      const url=new URL(req.url,'http://localhost');
+      if(req.method==='GET'&&url.pathname==='/events'){
+        res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});
+        res.write('data: '+JSON.stringify(snapshot())+'\n\n');clients.add(res);
+        const timer=setInterval(()=>res.write(': heartbeat\n\n'),20000);
+        req.on('close',()=>{clients.delete(res);clearInterval(timer)});return;
+      }
+      if(req.method==='GET'&&url.pathname==='/api/queues')return json(res,200,snapshot());
+      if(req.method==='GET'&&url.pathname==='/api/qr'){
+        const value=url.searchParams.get('text')||'';
+        if(!/^https?:\/\//.test(value))return json(res,400,{error:'Invalid URL'});
+        res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(qrSvg(value));
+      }
+      if(req.method==='POST'&&['/api/tickets','/api/next'].includes(url.pathname)){
+        let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Request too large'})}
+        let input;try{input=JSON.parse(body)}catch{return json(res,400,{error:'Invalid request'})}
+        const q=state.queues[input.game];
+        if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
+        if(url.pathname==='/api/tickets'){
+          if(!Number.isInteger(input.pax)||input.pax<1||input.pax>100)return json(res,400,{error:'Pax must be 1–100'});
+          const number='G'+(input.game+1)+'-'+String(q.next++).padStart(3,'0');
+          const ticket={number,pax:input.pax,total:input.pax*5,status:'waiting',created:new Date().toISOString()};
+          q.tickets.push(ticket);save();broadcast();return json(res,201,ticket);
+        }
+        const current=q.tickets.find(t=>t.status==='called');if(current)current.status='completed';
+        const next=q.tickets.find(t=>t.status==='waiting');if(next)next.status='called';
+        save();broadcast();return json(res,200,{now:next?.number||null});
+      }
+      if(req.method==='GET'&&['/','/staff','/app.js','/style.css'].includes(url.pathname)){
+        const file=url.pathname==='/app.js'?'app.js':url.pathname==='/style.css'?'style.css':'index.html';
+        const type={html:'text/html',js:'text/javascript',css:'text/css'}[file.split('.').pop()];
+        res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'public',file)));
+      }
+      json(res,404,{error:'Not found'});
+    }catch(e){console.error(e);if(!res.headersSent)json(res,500,{error:'Unable to process request'});else res.end()}
+  });
+  return server;
+}
+if(require.main===module){const port=Number(process.env.PORT||3000);createApp().listen(port,'0.0.0.0',()=>console.log('Game Queue running on http://localhost:'+port))}
+module.exports={createApp};
