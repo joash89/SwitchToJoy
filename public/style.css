@@ -38,3 +38,5 @@ html,body,button,a,input{touch-action:manipulation}
  .staff-page .staffrow .number{font-size:22px}
  .staff-page .staffrow .primary{padding:10px 4px}
 }
+
+.brand{display:flex;align-items:center;gap:10px}.brand-logo{width:46px;height:38px;object-fit:contain;display:block}

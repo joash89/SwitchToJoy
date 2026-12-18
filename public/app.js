@@ -6,7 +6,7 @@ const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 const rm=n=>n+' coupons';
 function shell(){
-  app.innerHTML=`<header><div class="brand"><span class="mark">Q</span>Game Queue</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
+  app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="/images/agape-logo.png" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>

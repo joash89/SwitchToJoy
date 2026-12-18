@@ -66,7 +66,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         const next=q.tickets.find(t=>t.status==='waiting');if(next){next.status='called';next.calledAt=new Date(now()).toISOString()}
         save();broadcast();return json(res,200,{now:next?.number||null});
       }
-      if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png'].includes(url.pathname)){
+      if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png','/images/agape-logo.png'].includes(url.pathname)){
         res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public',url.pathname)));
       }
       if(req.method==='GET'&&['/','/staff','/app.js','/style.css'].includes(url.pathname)){
