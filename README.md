@@ -1,23 +1,28 @@
 # Game Queue
 
-手机网页取号系统。三个游戏分别排队，每张票可选 1–100 人，每人 RM 5。工作人员叫下一号时，所有已连接页面实时更新。票据保存在本机 data.json。
+A mobile-first realtime ticket system for three games. Each player costs 5 coupons. Staff can call the next ticket and display QR codes for each game. Tickets are stored in data.json.
 
-## 启动
+## Run locally
 
-需要 Node.js 22 或以上，无需安装依赖。
+Requires Node.js 22 or later.
 
 ```sh
 npm start
 ```
 
-顾客页面 http://localhost:3000/ ，工作人员页面 http://localhost:3000/staff 。
+Customer page: http://localhost:3000  
+Staff dashboard: http://localhost:3000/staff
 
-## 手机扫码
+## Mobile QR codes
 
-让手机和电脑连接同一网络。在工作人员页面的「手机扫码网址」填写电脑在该网络上的地址，例如 http://192.168.1.10:3000。每个游戏的二维码会打开对应取号页面。跨网络使用需要将系统部署到手机可访问的服务器，并填写其网址。二维码网址限 78 字节。
+In the staff dashboard, enter a server URL accessible from phones. On a local network, use the computer's LAN address, such as http://192.168.1.10:3000. QR URLs must be at most 78 bytes.
 
-## 使用说明
+## Deployment
 
-每个游戏独立编号。工作人员点击「叫下一号」会将当前票标为完成并叫下一张等待票。金额仅供展示，系统没有收款功能。当前版本的工作人员页面可直接访问，适合受控环境试用。数据文件应定期备份。
+Deploy as a Node web service with build command `npm install` and start command `npm start`. GitHub Pages cannot run the Node server. The default filesystem on many hosting platforms is temporary, so use persistent storage for event data. The staff dashboard is currently directly accessible and intended for controlled trials.
 
-运行测试 `npm test`。
+## Queue behavior
+
+Each game has its own ticket sequence. Calling next completes the current ticket and calls the next waiting ticket. Coupon totals are displayed without payment processing.
+
+Run tests with `npm test`.
