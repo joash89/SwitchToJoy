@@ -4,12 +4,14 @@ if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
+let alertAudio=null,alertsEnabled=false;
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="/images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
   <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
   <section class="panel"><h2>Queue reset</h2><p>Clear all tickets and completed totals for every game. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
   <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear all queues and totals.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
   <div class="foot"><a href="/">Customer page</a></div>`:`
@@ -23,6 +25,7 @@ function shell(){
   <button class="primary" id="take">Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
   `);
   if(staff){
+    document.querySelector('#exportReport').onclick=exportReport;
     const dialog=document.querySelector('#resetDialog'),form=document.querySelector('#resetForm');
     document.querySelector('#resetOpen').onclick=()=>{form.reset();document.querySelector('#resetError').textContent='';dialog.showModal()};
     document.querySelector('#resetClose').onclick=()=>dialog.close();
@@ -55,8 +58,14 @@ function renderQueues(){
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><button class="primary" data-next="${i}" ${!q.waiting&&!q.now?'disabled':''}>${!q.waiting&&q.now?'Complete current':'Call next'}</button></div></article>`;
+      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p>${q.now?`<div class="dialogActions"><button class="primary" data-resolve="completed" data-game-index="${i}" data-number="${q.now}">Complete</button><button class="cancel" data-resolve="no-show" data-game-index="${i}" data-number="${q.now}">No show</button></div>`:`<button class="primary" data-next="${i}" ${!q.waiting?'disabled':''}>Call next</button>`}</div></article>`;
     }).join('');
+    document.querySelector('#report').innerHTML='<table><thead><tr><th>Game</th><th>Issued</th><th>Completed</th><th>Pax</th><th>Coupons</th><th>No show</th><th>Canceled</th></tr></thead><tbody>'+queues.map(q=>`<tr><td>${q.name}</td><td>${q.issued}</td><td>${q.completed}</td><td>${q.completedPax}</td><td>${q.earnedCoupons}</td><td>${q.noShows}</td><td>${q.canceled}</td></tr>`).join('')+'</tbody></table>';
+    document.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;
+      try{await post('/api/resolve',{game:Number(b.dataset.gameIndex),number:b.dataset.number,outcome:b.dataset.resolve});document.querySelector('#error').textContent=''}
+      catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
+    });
     document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
       try{await post('/api/next',{game:Number(b.dataset.next)});document.querySelector('#error').textContent=''}
@@ -65,6 +74,31 @@ function renderQueues(){
   }else{
     document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="/images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><strong>${q.now||'—'}</strong><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
   }
+}
+function exportReport(){
+  const rows=[['Game','Issued','Completed','Pax','Coupons','No show','Canceled'],...queues.map(q=>[q.name,q.issued,q.completed,q.completedPax,q.earnedCoupons,q.noShows,q.canceled])];
+  const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  const a=document.createElement('a');a.href=url;a.download='christmas-carnival-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function enableAlerts(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(Audio){alertAudio=alertAudio||new Audio();await alertAudio.resume()}
+    alertsEnabled=!!alertAudio||typeof navigator.vibrate==='function';
+    document.querySelector('#alertButton').textContent=alertsEnabled?'Alerts enabled':'Alerts unavailable on this device';
+  }catch{document.querySelector('#alertButton').textContent='Alerts unavailable on this device'}
+}
+function playAlert(){
+  if(!alertsEnabled)return;
+  try{
+    navigator.vibrate?.([200,100,200]);
+    if(alertAudio){
+      const osc=alertAudio.createOscillator(),gain=alertAudio.createGain(),t=alertAudio.currentTime;
+      osc.frequency.value=740;gain.gain.setValueAtTime(0.12,t);gain.gain.exponentialRampToValueAtTime(0.001,t+0.45);
+      osc.connect(gain);gain.connect(alertAudio.destination);osc.start(t);osc.stop(t+0.45);
+    }
+  }catch{}
 }
 async function post(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -87,7 +121,8 @@ function showReceipt(){
   document.querySelector('.hero').hidden=true;
   document.querySelector('header').after(panel);
   panel.hidden=false;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="alertButton" class="cancel">Enable call alerts</button><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
+  document.querySelector('#alertButton').onclick=enableAlerts;
   document.querySelector('#homeLink').onclick=()=>{
     if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
   };
@@ -125,6 +160,9 @@ function updateCountdown(){
   if(!status||!timer)return;
   const card=document.querySelector('.issued');
   card.dataset.state=receipt.status;
+  const ahead=document.querySelector('#groupsAhead');
+  ahead.textContent=receipt.status==='waiting'&&Number.isInteger(receipt.groupsAhead)?`Groups ahead: ${receipt.groupsAhead}`:'';
+  ahead.hidden=!ahead.textContent;
   document.querySelector('#cancelTicket').hidden=!['waiting','called'].includes(receipt.status);
   if(receipt.status==='missing'){
     document.querySelector('#newTicket').hidden=false;status.textContent='This ticket could not be found. Return home to get a new ticket.';timer.textContent='';return;
@@ -134,6 +172,7 @@ function updateCountdown(){
   }
   if(receipt.status==='waiting'){status.textContent='Waiting for your number to be called. Your 5-minute timer will start when you are called.';timer.textContent='';return}
   if(receipt.status==='expired'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket expired. Please get a new ticket.';timer.textContent='00:00';return}
+  if(receipt.status==='no-show'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket marked as no show.';timer.textContent='';return}
   if(receipt.status==='completed'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket completed.';timer.textContent='';return}
   const seconds=Math.max(0,Math.ceil((Date.parse(receipt.calledAt)+300000-Date.now())/1000));
   status.textContent='Your number is called. Please proceed to the game. Time remaining:';
@@ -154,7 +193,7 @@ async function refreshTicket(){
     }
     if(!response.ok)return;
     const ticket=await response.json();
-    if(receipt?.number===number){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
+    if(receipt?.number===number){if(receipt.status==='waiting'&&ticket.status==='called')playAlert();receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
   }catch{}
 }
 setInterval(updateCountdown,1000);

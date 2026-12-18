@@ -12,7 +12,16 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   state.queues.forEach(q=>q.tickets.forEach(t=>{if(t.status==='called'&&!t.calledAt)t.calledAt=new Date(now()).toISOString()}));
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
-  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0)}))}
+  function ticketView(ticket){
+    const q=state.queues.find(q=>q.tickets.includes(ticket));
+    const index=q?.tickets.indexOf(ticket)??0;
+    const ahead=ticket.status==='waiting'?q.tickets.filter((t,i)=>t.status==='called'||(t.status==='waiting'&&i<index)).length:0;
+    return {...ticket,groupsAhead:ahead};
+  }
+  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0),
+    issued:q.tickets.length,completed:q.tickets.filter(t=>t.status==='completed').length,
+    noShows:q.tickets.filter(t=>t.status==='no-show'||t.status==='expired').length,
+    canceled:q.tickets.filter(t=>t.status==='canceled').length}))}
   function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients)c.write(msg)}
   function expire(){
     let changed=false;
@@ -29,7 +38,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
       if(req.method==='GET'&&/^\/api\/tickets\/G[1-4]-\d+$/.test(url.pathname)){
         const number=url.pathname.split('/').pop();
         const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number&&(!url.searchParams.has('created')||t.created===url.searchParams.get('created')));
-        return json(res,ticket?200:404,ticket||{error:'Ticket not found'});
+        return json(res,ticket?200:404,ticket?ticketView(ticket):{error:'Ticket not found'});
       }
       if(req.method==='GET'&&url.pathname==='/events'){
         res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});
@@ -51,7 +60,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         if(!/^https?:\/\//.test(value))return json(res,400,{error:'Invalid URL'});
         res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(qrSvg(value));
       }
-      if(req.method==='POST'&&['/api/tickets','/api/next','/api/reset'].includes(url.pathname)){
+      if(req.method==='POST'&&['/api/tickets','/api/next','/api/reset','/api/resolve'].includes(url.pathname)){
         let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Request too large'})}
         let input;try{input=JSON.parse(body)}catch{return json(res,400,{error:'Invalid request'})}
         if(url.pathname==='/api/reset'){
@@ -60,13 +69,19 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         }
         const q=state.queues[input.game];
         if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
+        if(url.pathname==='/api/resolve'){
+          const current=q.tickets.find(t=>t.status==='called');
+          if(!current||current.number!==input.number)return json(res,409,{error:'This ticket is no longer called'});
+          if(!['completed','no-show'].includes(input.outcome))return json(res,400,{error:'Choose an outcome'});
+          current.status=input.outcome;save();broadcast();return json(res,200,{ok:true});
+        }
         if(url.pathname==='/api/tickets'){
           if(!Number.isInteger(input.pax)||input.pax<1||input.pax>4)return json(res,400,{error:'Pax must be 1–4'});
           const number='G'+(input.game+1)+'-'+String(q.next++).padStart(3,'0');
           const ticket={number,pax:input.pax,total:input.pax*5,status:'waiting',created:new Date(now()).toISOString()};
-          q.tickets.push(ticket);save();broadcast();return json(res,201,ticket);
+          q.tickets.push(ticket);save();broadcast();return json(res,201,ticketView(ticket));
         }
-        const current=q.tickets.find(t=>t.status==='called');if(current)current.status='completed';
+        const current=q.tickets.find(t=>t.status==='called');if(current)return json(res,409,{error:'Complete or mark the current ticket as no-show first'});
         const next=q.tickets.find(t=>t.status==='waiting');if(next){next.status='called';next.calledAt=new Date(now()).toISOString()}
         save();broadcast();return json(res,200,{now:next?.number||null});
       }
