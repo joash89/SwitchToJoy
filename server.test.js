@@ -48,3 +48,18 @@ test('five-minute expiry begins only when called',async()=>{
     assert.equal((await post('/api/next',{game:0})).now,null);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
 });
+test('canceled tickets are skipped by staff calls',async()=>{
+  const server=createApp({dataFile:null});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const post=async(p,body)=>(await fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  try{
+    const first=await post('/api/tickets',{game:0,pax:1});
+    const second=await post('/api/tickets',{game:0,pax:2});
+    assert.equal((await post('/api/tickets/'+first.number+'/cancel',{})).status,'canceled');
+    assert.equal((await post('/api/next',{game:0})).now,second.number);
+    const queues=await (await fetch(base+'/api/queues')).json();
+    assert.equal(queues[0].waiting,0);
+    assert.equal(queues[0].earnedCoupons,0);
+  }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
+});

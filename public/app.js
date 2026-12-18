@@ -77,7 +77,17 @@ function showReceipt(){
   document.querySelector('.hero').hidden=true;
   document.querySelector('header').after(panel);
   panel.hidden=false;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button></section>`;
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button></section>`;
+  document.querySelector('#cancelTicket').onclick=async()=>{
+    if(!confirm('Cancel this ticket? You will lose your place in the queue.'))return;
+    const button=document.querySelector('#cancelTicket');button.disabled=true;
+    try{
+      const response=await fetch('/api/tickets/'+receipt.number+'/cancel',{method:'POST'});
+      const ticket=await response.json();
+      if(!response.ok)throw Error(ticket.error||'Unable to cancel ticket');
+      receipt=ticket;sessionStorage.setItem('switchToJoyTicket',JSON.stringify(ticket));updateCountdown();
+    }catch(e){document.querySelector('#cancelError').textContent=e.message;button.disabled=false;refreshTicket()}
+  };
   document.querySelector('#newTicket').onclick=()=>{
     receipt=null;sessionStorage.removeItem('switchToJoyTicket');panel.hidden=true;panel.innerHTML='';
     document.querySelector('#ticketForm').hidden=false;document.querySelector('.hero').hidden=false;
@@ -91,6 +101,10 @@ function updateCountdown(){
   if(!status||!timer)return;
   const card=document.querySelector('.issued');
   card.dataset.state=receipt.status;
+  document.querySelector('#cancelTicket').hidden=!['waiting','called'].includes(receipt.status);
+  if(receipt.status==='canceled'){
+    document.querySelector('#newTicket').hidden=false;status.textContent='Ticket canceled. You have left the queue.';timer.textContent='';return;
+  }
   if(receipt.status==='waiting'){status.textContent='Waiting for your number to be called. Your 5-minute timer will start when you are called.';timer.textContent='';return}
   if(receipt.status==='expired'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket expired. Please get a new ticket.';timer.textContent='00:00';return}
   if(receipt.status==='completed'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket completed.';timer.textContent='';return}

@@ -37,6 +37,14 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         const timer=setInterval(()=>res.write(': heartbeat\n\n'),20000);
         req.on('close',()=>{clients.delete(res);clearInterval(timer)});return;
       }
+      if(req.method==='POST'&&/^\/api\/tickets\/G[1-4]-\d+\/cancel$/.test(url.pathname)){
+        const number=url.pathname.split('/')[3];
+        const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number);
+        if(!ticket)return json(res,404,{error:'Ticket not found'});
+        if(ticket.status==='canceled')return json(res,200,ticket);
+        if(!['waiting','called'].includes(ticket.status))return json(res,409,{error:'Ticket can no longer be canceled'});
+        ticket.status='canceled';save();broadcast();return json(res,200,ticket);
+      }
       if(req.method==='GET'&&url.pathname==='/api/queues')return json(res,200,snapshot());
       if(req.method==='GET'&&url.pathname==='/api/qr'){
         const value=url.searchParams.get('text')||'';

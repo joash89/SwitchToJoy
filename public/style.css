@@ -16,3 +16,5 @@
 .issued[data-state="called"] .number,.issued[data-state="called"] .eyebrow,.issued[data-state="called"] .countdown{color:#087d74}
 .issued[data-state="waiting"] .muted,.issued[data-state="called"] .muted{color:inherit}
 .issued[data-state="waiting"] .countdown{display:none}
+
+.cancel{margin-top:14px;background:transparent;color:inherit;border:1px solid currentColor}.issued[data-state="canceled"]{background:#f1f3f6;border-color:#c9ced8;color:#566174}
