@@ -65,7 +65,7 @@ async function take(){
   const b=document.querySelector('#take');b.disabled=true;
   try{
     receipt=await post('/api/tickets',{game,pax});
-    sessionStorage.setItem('switchToJoyTicket',JSON.stringify(receipt));
+    localStorage.setItem('switchToJoyTicket',JSON.stringify(receipt));
     showReceipt();refreshTicket();
   }catch(e){document.querySelector('#error').textContent=e.message}
   finally{busy=false;b.disabled=false}
@@ -78,7 +78,7 @@ function showReceipt(){
   document.querySelector('header').after(panel);
   panel.hidden=false;
   panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/">Back to home</a></div></section>`;
-  document.querySelector('#homeLink').onclick=()=>sessionStorage.removeItem('switchToJoyTicket');
+  document.querySelector('#homeLink').onclick=()=>localStorage.removeItem('switchToJoyTicket');
   document.querySelector('#cancelTicket').onclick=async()=>{
     if(!confirm('Cancel this ticket? You will lose your place in the queue.'))return;
     const button=document.querySelector('#cancelTicket');button.disabled=true;
@@ -86,11 +86,11 @@ function showReceipt(){
       const response=await fetch('/api/tickets/'+receipt.number+'/cancel',{method:'POST'});
       const ticket=await response.json();
       if(!response.ok)throw Error(ticket.error||'Unable to cancel ticket');
-      receipt=ticket;sessionStorage.setItem('switchToJoyTicket',JSON.stringify(ticket));updateCountdown();
+      receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket));updateCountdown();
     }catch(e){document.querySelector('#cancelError').textContent=e.message;button.disabled=false;refreshTicket()}
   };
   document.querySelector('#newTicket').onclick=()=>{
-    receipt=null;sessionStorage.removeItem('switchToJoyTicket');panel.hidden=true;panel.innerHTML='';
+    receipt=null;localStorage.removeItem('switchToJoyTicket');panel.hidden=true;panel.innerHTML='';
     document.querySelector('#ticketForm').hidden=false;document.querySelector('.hero').hidden=false;
     document.querySelector('#cards').parentElement.hidden=false;
   };
@@ -123,12 +123,12 @@ async function refreshTicket(){
   try{
     const response=await fetch('/api/tickets/'+number);
     if(response.status===404){
-      if(receipt?.number===number){receipt.status='missing';sessionStorage.removeItem('switchToJoyTicket');updateCountdown()}
+      if(receipt?.number===number){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');updateCountdown()}
       return;
     }
     if(!response.ok)return;
     const ticket=await response.json();
-    if(receipt?.number===number){receipt=ticket;sessionStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
+    if(receipt?.number===number){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
   }catch{}
 }
 setInterval(updateCountdown,1000);
@@ -136,7 +136,11 @@ const selected=Number(new URLSearchParams(location.search).get('game'));
 if(selected>=1&&selected<=4&&Number.isInteger(selected))game=selected-1;
 shell();
 if(!staff){
-  try{const saved=JSON.parse(sessionStorage.getItem('switchToJoyTicket'));if(saved?.number&&saved?.created){receipt=saved;showReceipt();refreshTicket()}}catch{}
+  try{
+    const old=sessionStorage.getItem('switchToJoyTicket');
+    if(old&&!localStorage.getItem('switchToJoyTicket'))localStorage.setItem('switchToJoyTicket',old);
+    sessionStorage.removeItem('switchToJoyTicket');
+    const saved=JSON.parse(localStorage.getItem('switchToJoyTicket'));if(saved?.number&&saved?.created){receipt=saved;showReceipt();refreshTicket()}}catch{}
 }
 const stream=new EventSource('/events');
 stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
