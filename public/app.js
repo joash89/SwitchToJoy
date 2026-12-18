@@ -1,5 +1,7 @@
 const app=document.querySelector('#app');
 const staff=location.pathname==='/staff';
+const gameNames=['Mario Kart','Sports','Pico Park'];
+const gameImages=['mario-kart.png','sports.png','pico-park.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 const rm=n=>n+' coupons';
 function shell(){
@@ -26,7 +28,7 @@ function shell(){
   }
 }
 function renderForm(){
-  document.querySelector('#games').innerHTML=[0,1,2].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}">Game ${i+1}</button>`).join('');
+  document.querySelector('#games').innerHTML=[0,1,2].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="/images/${gameImages[i]}" alt=""><span>${gameNames[i]}</span></button>`).join('');
   document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{game=Number(b.dataset.game);renderForm()});
   document.querySelector('#pax').textContent=pax;
   document.querySelector('#total').textContent=rm(pax*5);
@@ -59,7 +61,7 @@ async function take(){
   try{
     receipt=await post('/api/tickets',{game,pax});
     document.querySelector('#error').textContent='';
-    document.querySelector('#receipt').innerHTML=`<div class="ticket"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>Game ${receipt.number[1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div class="muted">Keep this number and watch for your call.</div></div>`;
+    document.querySelector('#receipt').innerHTML=`<div class="ticket"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div class="muted">Keep this number and watch for your call.</div></div>`;
   }catch(e){document.querySelector('#error').textContent=e.message}
   finally{busy=false;b.disabled=false}
 }

@@ -2,10 +2,11 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 const {qrSvg}=require('./qr');
-const games=['Game 1','Game 2','Game 3'];
+const games=['Mario Kart','Sports','Pico Park'];
 function fresh(){return {queues:games.map(name=>({name,next:1,tickets:[]}))}}
 function createApp({dataFile=path.join(__dirname,'data.json')}={}){
   let state=dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh();
+  state.queues.forEach((q,i)=>{q.name=games[i]});
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
   function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length}))}
@@ -40,6 +41,9 @@ function createApp({dataFile=path.join(__dirname,'data.json')}={}){
         const current=q.tickets.find(t=>t.status==='called');if(current)current.status='completed';
         const next=q.tickets.find(t=>t.status==='waiting');if(next)next.status='called';
         save();broadcast();return json(res,200,{now:next?.number||null});
+      }
+      if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png'].includes(url.pathname)){
+        res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public',url.pathname)));
       }
       if(req.method==='GET'&&['/','/staff','/app.js','/style.css'].includes(url.pathname)){
         const file=url.pathname==='/app.js'?'app.js':url.pathname==='/style.css'?'style.css':'index.html';

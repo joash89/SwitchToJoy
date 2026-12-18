@@ -11,7 +11,7 @@ test('independent queues, totals, calling and live updates',async()=>{
   try{
     const stream=await fetch(base+'/events',{signal:controller.signal});
     const reader=stream.body.getReader();
-    assert.match(new TextDecoder().decode((await reader.read()).value),/Game 1/);
+    assert.match(new TextDecoder().decode((await reader.read()).value),/Mario Kart/);
     const [status,ticket]=await post('/api/tickets',{game:0,pax:3});
     assert.equal(status,201);assert.equal(ticket.number,'G1-001');assert.equal(ticket.total,15);
     assert.match(new TextDecoder().decode((await reader.read()).value),/"waiting":1/);
