@@ -65,3 +65,85 @@ next.onclick=()=>{
   result.textContent='';
   input.focus();
 };
+
+const scanButton=document.querySelector('#scanGift');
+const scanner=document.querySelector('#scanner');
+const video=document.querySelector('#scanVideo');
+const scanStatus=document.querySelector('#scanStatus');
+const canvas=document.createElement('canvas');
+const context=canvas.getContext('2d',{willReadFrequently:true});
+let camera=null,frame=0,scanSession=0;
+function voucherCode(value){
+  let code=value.trim().toUpperCase();
+  try{
+    const url=new URL(value);
+    if(url.origin!=='https://joash89.github.io'||url.pathname!=='/SwitchToJoy/gift-counter.html')return null;
+    code=(url.searchParams.get('code')||'').toUpperCase();
+  }catch{}
+  return /^GIFT-(?:[0-9]{5}|[A-F0-9]{12})$/.test(code)?code:null;
+}
+function stopScanner(){
+  scanSession++;
+  cancelAnimationFrame(frame);
+  camera?.getTracks().forEach(track=>track.stop());
+  camera=null;
+  video.srcObject=null;
+  scanner.hidden=true;
+  scanButton.disabled=false;
+}
+function acceptCode(code){
+  input.value=code;
+  input.dispatchEvent(new Event('input'));
+  form.requestSubmit();
+}
+function scanFrame(){
+  if(!camera)return;
+  if(video.readyState>=2 && video.videoWidth){
+    canvas.width=Math.min(800,video.videoWidth);
+    canvas.height=Math.round(video.videoHeight*canvas.width/video.videoWidth);
+    context.drawImage(video,0,0,canvas.width,canvas.height);
+    const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+    const decoded=window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts:'dontInvert'});
+    if(decoded){
+      const code=voucherCode(decoded.data);
+      if(code){
+        stopScanner();
+        acceptCode(code);
+        return;
+      }
+      scanStatus.textContent='This is not a gift voucher QR code.';
+    }
+  }
+  frame=requestAnimationFrame(scanFrame);
+}
+scanButton.onclick=async()=>{
+  if(input.disabled)return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.jsQR){
+    result.textContent='Camera scanning is unavailable. Use the iPad Camera app or enter the voucher code.';
+    return;
+  }
+  scanButton.disabled=true;
+  scanner.hidden=false;
+  scanStatus.textContent='Allow camera access to scan a gift voucher.';
+  const session=++scanSession;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    if(session!==scanSession){stream.getTracks().forEach(track=>track.stop());return}
+    camera=stream;
+    video.srcObject=stream;
+    await video.play();
+    scanStatus.textContent='Point the camera at a gift QR code.';
+    scanFrame();
+  }catch(error){
+    if(session!==scanSession)return;
+    stopScanner();
+    result.textContent='Could not open the camera. Allow camera access or use the iPad Camera app.';
+  }
+};
+document.querySelector('#stopScan').onclick=stopScanner;
+window.addEventListener('pagehide',stopScanner);
+const incoming=voucherCode(new URLSearchParams(location.search).get('code')||'');
+if(incoming){
+  history.replaceState(null,'',location.pathname);
+  acceptCode(incoming);
+}

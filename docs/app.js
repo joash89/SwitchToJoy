@@ -1,3 +1,4 @@
+import {qrSvg} from './qr.js';
 const app=document.querySelector('#app');
 const staff=location.pathname.endsWith('/staff.html');
 if(staff)document.body.classList.add('staff-page');
@@ -75,6 +76,9 @@ function rememberGifts(ticket){
   renderSavedGifts();
 }
 function giftList(element,gifts){
+  const signature=JSON.stringify(gifts);
+  if(element.dataset.gifts===signature)return;
+  element.dataset.gifts=signature;
   element.replaceChildren();
   for(const gift of gifts){
     const row=document.createElement('div');
@@ -83,6 +87,14 @@ function giftList(element,gifts){
     code.textContent=gift.code;
     const label=document.createElement('span');
     label.textContent=gift.redeemedAt?'Redeemed':'Show at gift counter';
+    if(!gift.redeemedAt && /^GIFT-(?:[0-9]{5}|[A-F0-9]{12})$/.test(gift.code)){
+      const qr=document.createElement('img');
+      qr.className='giftQR';
+      qr.alt='Scan gift voucher '+gift.code;
+      const url='https://joash89.github.io/SwitchToJoy/gift-counter.html?code='+gift.code;
+      qr.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qrSvg(url));
+      row.append(qr);
+    }
     row.append(code,label);
     element.append(row);
   }

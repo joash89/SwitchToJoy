@@ -67,11 +67,34 @@ begin
   end if;
 end $$;
 
--- Fill vouchers for completed tickets, including tickets imported from the old SQL.
-insert into public.switchtojoy_gifts(ticket_number,ticket_created,player_number)
-select t.number,t.created,player from public.switchtojoy_tickets t
-cross join lateral generate_series(1,t.pax) player where t.status='completed'
-on conflict(ticket_number,ticket_created,player_number) do nothing;
+-- New gift vouchers use five random digits. Existing vouchers remain valid.
+alter table public.switchtojoy_gifts alter column code set default
+  ('GIFT-' || lpad(floor(random()*100000)::int::text,5,'0'));
+
+create or replace function public.switchtojoy_issue_player_gifts(
+  p_number text, p_created text, p_pax integer)
+returns void language plpgsql as $$
+declare player integer; attempts integer;
+begin
+  for player in 1..p_pax loop
+    attempts := 0;
+    loop
+      if exists(select 1 from public.switchtojoy_gifts g
+        where g.ticket_number=p_number and g.ticket_created=p_created and g.player_number=player) then
+        exit;
+      end if;
+      insert into public.switchtojoy_gifts(ticket_number,ticket_created,player_number)
+        values(p_number,p_created,player) on conflict do nothing;
+      if found then exit; end if;
+      attempts := attempts+1;
+      if attempts>=100 then raise exception 'No gift voucher code available; please retry'; end if;
+    end loop;
+  end loop;
+end $$;
+
+-- Fill vouchers for completed tickets, including imported tickets.
+select public.switchtojoy_issue_player_gifts(t.number,t.created,t.pax)
+from public.switchtojoy_tickets t where t.status='completed';
 
 create or replace function public.switchtojoy_ticket_json(t public.switchtojoy_tickets)
 returns jsonb language sql stable as $$
@@ -195,9 +218,7 @@ begin
       where game_id=game_id_input and number=p_payload->>'number' and status='called' returning * into ticket;
     if not found then return jsonb_build_object('status',409,'body',jsonb_build_object('error','This ticket is no longer called')); end if;
     if outcome='completed' then
-      insert into public.switchtojoy_gifts(ticket_number,ticket_created,player_number)
-        select ticket.number,ticket.created,player from generate_series(1,ticket.pax) player
-        on conflict(ticket_number,ticket_created,player_number) do nothing;
+      perform public.switchtojoy_issue_player_gifts(ticket.number,ticket.created,ticket.pax);
     end if;
     return jsonb_build_object('status',200,'body',jsonb_build_object('ok',true));
   end if;

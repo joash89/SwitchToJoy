@@ -84,3 +84,8 @@ dialog{border:1px solid #e4b9c1;border-radius:18px;padding:24px;max-width:min(40
 .giftCounter input{width:100%;font:inherit;padding:14px;border:1px solid #dcb7bf;border-radius:10px;margin:8px 0;text-transform:uppercase}
 .giftCounter .primary{width:100%;margin-top:10px}
 .giftCounter #giftResult{font-weight:700;margin:16px 0;min-height:2em}
+
+.giftQR{width:150px;height:150px;object-fit:contain;flex-shrink:0;background:white}
+#scanner{margin-top:16px}
+#scanVideo{width:100%;max-height:420px;background:#222;border-radius:14px;object-fit:contain}
+#scanGift{margin-top:12px}
