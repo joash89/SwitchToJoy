@@ -103,3 +103,5 @@ dialog.giftReveal{text-align:center;width:min(480px,90vw);padding:32px 24px}
 #giftRevealName{display:block;color:#8b2037;font-size:clamp(26px,7vw,46px);margin:12px 0;overflow-wrap:anywhere}
 @keyframes giftReveal{0%{opacity:0;transform:scale(.75)}100%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.giftRevealIcon{animation:none}}
+
+.clearRedeemed{display:block;margin:14px auto 0;font-size:14px;border-color:#dcb7bf;background:white;color:#8b2037}

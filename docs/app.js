@@ -18,7 +18,7 @@ function shell(){
   <div class="foot"><a href="./">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
-  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p>5 coupons per person</p>
+  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div><button class="clearRedeemed" id="clearSavedRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p>5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
   <div class="field">Number of players (max 4)</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
   <p class="warning">⚠ Once your number is called, you have 5 minutes to proceed to the game.</p>
@@ -42,6 +42,7 @@ function shell(){
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
     document.querySelector('#plus').onclick=()=>{pax=Math.min(4,pax+1);renderForm()};
     document.querySelector('#take').onclick=take;
+    document.querySelector('#clearSavedRedeemed').onclick=clearRedeemedVouchers;
     renderForm();
     renderSavedGifts();
     refreshSavedGiftStatus();
@@ -78,10 +79,38 @@ async function refreshGiftTotals(){
 function savedGifts(){
   try{return JSON.parse(localStorage.getItem('switchToJoyGifts')||'{}')}catch{return {}}
 }
+function clearedGiftCodes(){
+  try{return JSON.parse(localStorage.getItem('switchToJoyClearedGifts')||'{}')}catch{return {}}
+}
+function visibleGifts(gifts){
+  const cleared=clearedGiftCodes();
+  return gifts.filter(gift=>!gift.redeemedAt||cleared[gift.code]!==gift.redeemedAt);
+}
+function clearRedeemedVouchers(){
+  const history=savedGifts();
+  const cleared=clearedGiftCodes();
+  const all=[...Object.values(history).flat(),...(receipt?.gifts||[])];
+  for(const gift of all){
+    if(gift.redeemedAt)cleared[gift.code]=gift.redeemedAt;
+  }
+  localStorage.setItem('switchToJoyClearedGifts',JSON.stringify(cleared));
+  for(const key of Object.keys(history)){
+    history[key]=visibleGifts(history[key]);
+    if(!history[key].length)delete history[key];
+  }
+  localStorage.setItem('switchToJoyGifts',JSON.stringify(history));
+  const dialog=document.querySelector('#giftQRDialog');
+  if(dialog?.open&&cleared[dialog.dataset.giftCode])dialog.close();
+  renderSavedGifts();
+  updateCountdown();
+}
 function rememberGifts(ticket){
   if(ticket.status!=='completed'||!ticket.gifts?.length)return;
   const history=savedGifts();
-  history[ticket.number+'|'+ticket.created]=ticket.gifts;
+  const key=ticket.number+'|'+ticket.created;
+  const gifts=visibleGifts(ticket.gifts);
+  if(gifts.length)history[key]=gifts;
+  else delete history[key];
   localStorage.setItem('switchToJoyGifts',JSON.stringify(history));
   renderSavedGifts();
 }
@@ -203,7 +232,8 @@ async function refreshSavedGiftStatus(){
 function renderSavedGifts(){
   const panel=document.querySelector('#savedGifts');
   if(!panel)return;
-  const gifts=Object.values(savedGifts()).flat();
+  const gifts=visibleGifts(Object.values(savedGifts()).flat());
+  document.querySelector('#clearSavedRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt);
   panel.hidden=!gifts.length||!!receipt&&!document.querySelector('#receipt').hidden;
   giftList(document.querySelector('#savedGiftList'),gifts);
 }
@@ -265,7 +295,8 @@ function showReceipt(){
   document.querySelector('header').after(panel);
   panel.hidden=false;
   document.querySelector('#savedGifts').hidden=true;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><section id="ticketGifts" hidden><h2>Your gift vouchers</h2><p>One fixed gift per player. Show each code at the gift counter.</p><div id="ticketGiftList"></div></section><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="./?home=1">Back to home</a></div></section>`;
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><section id="ticketGifts" hidden><h2>Your gift vouchers</h2><p>One fixed gift per player. Show each code at the gift counter.</p><div id="ticketGiftList"></div><button class="clearRedeemed" id="clearTicketRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="./?home=1">Back to home</a></div></section>`;
+  document.querySelector('#clearTicketRedeemed').onclick=clearRedeemedVouchers;
   document.querySelector('#homeLink').onclick=()=>{
     if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
   };
@@ -325,8 +356,10 @@ function updateCountdown(){
     document.querySelector('#newTicket').hidden=false;
     status.textContent='Ticket completed.';
     timer.textContent='';
-    document.querySelector('#ticketGifts').hidden=!receipt.gifts?.length;
-    if(receipt.gifts?.length)giftList(document.querySelector('#ticketGiftList'),receipt.gifts);
+    const gifts=visibleGifts(receipt.gifts||[]);
+    document.querySelector('#ticketGifts').hidden=!gifts.length;
+    document.querySelector('#clearTicketRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt);
+    giftList(document.querySelector('#ticketGiftList'),gifts);
     return;
   }
   const seconds=Math.max(0,Math.ceil((Date.parse(receipt.calledAt)+300000-Date.now())/1000));
@@ -371,6 +404,12 @@ async function refreshTicket(){
 setInterval(updateCountdown,1000);
 window.addEventListener('queue-changed',refreshTicket);
 window.addEventListener('gift-changed',refreshSavedGiftStatus);
+window.addEventListener('storage',event=>{
+  if(!staff&&event.key==='switchToJoyClearedGifts'){
+    renderSavedGifts();
+    updateCountdown();
+  }
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSavedGiftStatus()});
 setInterval(()=>{
   if(!staff&&!document.hidden)refreshSavedGiftStatus();
