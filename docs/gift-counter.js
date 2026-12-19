@@ -11,7 +11,7 @@ function showGift(name){
   document.querySelector('#giftRevealName').textContent=name;
   reveal.showModal();
 }
-let verified=null;
+let verified=null,verifiedFixed=false;
 async function request(action,code){
   const response=await queueFetch('/api/gift/'+action,{
     method:'POST',body:JSON.stringify({code})
@@ -22,6 +22,7 @@ async function request(action,code){
 }
 input.addEventListener('input',()=>{
   verified=null;
+  verifiedFixed=false;
   redeem.hidden=true;
   next.hidden=true;
   result.textContent='';
@@ -29,6 +30,7 @@ input.addEventListener('input',()=>{
 form.onsubmit=async event=>{
   event.preventDefault();
   verified=null;
+  verifiedFixed=false;
   redeem.hidden=true;
   next.hidden=true;
   verify.disabled=true;
@@ -45,9 +47,10 @@ form.onsubmit=async event=>{
         return;
       }
       verified=gift.code;
+      verifiedFixed=!!gift.fixedAllocation;
       result.textContent='Valid voucher — '+gift.ticket+' · Player '+gift.player+
-        (gift.fixedAllocation?' · Next gift is allocated in the configured order.':' · Install the latest SQL to record the gift name.');
-      redeem.textContent=gift.fixedAllocation?'Confirm & reveal gift':'Confirm gift handed out';
+        (gift.fixedAllocation?'':' · Install the latest SQL to record the gift name.');
+      redeem.textContent=gift.fixedAllocation?'Open gift wheel':'Confirm gift handed out';
       redeem.hidden=false;
     }
   }catch(error){result.textContent=error.message}
@@ -55,6 +58,10 @@ form.onsubmit=async event=>{
 };
 redeem.onclick=async()=>{
   if(!verified)return;
+  if(verifiedFixed){
+    location.href='./gift-spin.html?code='+encodeURIComponent(verified);
+    return;
+  }
   redeem.disabled=true;
   verify.disabled=true;
   input.disabled=true;

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gift Reveal | Christmas Carnival</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at center,#fff8de,#ffdadc 70%,#ffc6cf);color:#14594f;font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;text-align:center}
+main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 0;gap:2vh;position:relative}
+svg.scene,#snow{position:fixed;bottom:0;width:100%;left:0;pointer-events:none}#snow{height:100%;background:radial-gradient(circle,white 2px,transparent 3px) 0 0/103px 93px,radial-gradient(circle,#fff9 4px,transparent 5px) 20px 20px/161px 145px}
+h1{margin:0;color:#d9364d;font:1000 min(8.8vw,7.4vh)/1.15 ui-rounded,"Arial Rounded MT Bold",system-ui;letter-spacing:-.045em;-webkit-text-stroke:.12em #fffdf0;paint-order:stroke;text-shadow:0 .09em #fffdf0,0 .14em #ef9c99}
+h2{font-size:min(5vw,3.6vh);margin:.45em 0 0;letter-spacing:.06em;font-weight:900}h2:before,h2:after{content:'✦';color:#ee9c21;margin:0 .5em}
+.wheel{width:min(94vw,65svh,780px);aspect-ratio:1;position:relative;filter:drop-shadow(0 8px 0 #a82c42) drop-shadow(0 14px 12px #93284030)}
+canvas{width:100%;display:block;border-radius:50%}
+button{cursor:pointer;background:#106658;border:0;border-radius:50px;color:white;font:800 16px inherit;font-family:inherit;font-size:16px;font-weight:800;padding:12px 24px;box-shadow:0 4px #083f39}button:active{translate:0 3px}button:disabled{cursor:default}
+#spin{position:absolute;inset:37%;padding:0;background:linear-gradient(#ff6872,#dc2543);border:min(1vw,.8vh) solid #fff4c6;box-shadow:0 0 0 4px #efa437,0 6px 0 4px #ab3736;border-radius:100%;font-size:min(5vw,3.7vh);font-weight:1000;text-shadow:0 2px #ab233d}
+.pin{position:absolute;width:11%;left:44.5%;top:-3%;filter:drop-shadow(0 4px 1px #68283555)}
+#edit{margin-top:10px}
+dialog{border:0;border-radius:30px;width:min(90vw,400px);padding:26px;color:inherit;background:#fffbef;box-shadow:0 8px #f3b5a5}dialog::backdrop{background:#43223766;backdrop-filter:blur(4px)}
+textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-radius:14px;margin-bottom:14px}h3{font-size:24px;margin:0}#answer{color:#d9344b;font-size:32px;font-weight:900;overflow-wrap:anywhere}.cancel{background:#ffe0dd;color:#a82c42;box-shadow:0 4px #efb2ad;margin-right:10px}
+@media(max-aspect-ratio:1/1){svg.scene{width:150%;left:-25%}}
+[hidden]{display:none!important}#entryForm{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px}#entryCode{min-width:0;max-width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-radius:12px;text-transform:uppercase}
+#entryStatus{margin:0;font-weight:800;padding:0 14px;max-width:620px}#odds{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:680px;margin:0;padding:0 12px;list-style:none}#odds li{padding:5px 10px;border-radius:20px;background:#fffdf0;font-size:13px;font-weight:700}
+#spin:disabled{opacity:.65}#settings{width:min(92vw,620px);max-height:85vh;overflow:auto}.prizeRow{display:grid;grid-template-columns:2fr 1fr 1fr;gap:7px;margin:6px 0}.prizeRow input{min-width:0;width:100%;padding:7px;border:1px solid #aac9bd;border-radius:6px;font:inherit}#recordList{max-height:170px;overflow:auto;text-align:left;font-size:13px}#issuedCode{font-weight:900;overflow-wrap:anywhere}
+#giftStatus{font-size:16px;font-weight:750;max-width:620px;padding:0 16px;margin:0}
+#voucherNumber{font-size:14px;font-weight:700;margin:0;color:#14594f}
+#spin:disabled{opacity:.65}
+#assignedGift{font-size:18px;font-weight:900;margin:0;overflow-wrap:anywhere}
+#back{color:#14594f;font-weight:750}
+</style>
+<div id="snow"></div>
+<svg class="scene" viewBox="0 0 1400 460" xmlns="http://www.w3.org/2000/svg">
+<defs><g id="tree" stroke-linejoin="round" stroke-width="22">
+<path d="M0 0V-90" stroke="#984c40"/>
+<path id="pine" d="M0 -300L-76 -177H-46L-102 -86H-65L-124 -16Q0 14 124 -16L65 -86H102L46 -177H76Z" fill="#278a74" stroke="#278a74"/>
+<path d="M-76 -177Q0 -146 76 -177M-102 -86Q0 -50 102 -86M-124 -16Q0 14 124 -16" stroke="#fffaf3" fill="none"/>
+<path d="M0 -337L10 -315L34 -312L16 -295L20 -271L0 -282L-20 -271L-16 -295L-34 -312L-10 -315Z" fill="#ffcb48" stroke="#fff1ab" stroke-width="5"/>
+<g fill="#ff6872"><circle cy="-220" r="12"/><circle cx="-46" cy="-120" r="12"/><circle cx="60" cy="-38" r="12"/></g></g></defs>
+<path fill="#fff5ef" d="M0 300Q300 220 700 360Q1100 210 1400 300V460H0Z"/>
+<use href="#tree" transform="translate(90 380)"/><use href="#tree" transform="translate(1300 380) scale(1.05)"/>
+<use href="#tree" transform="translate(1120 370) scale(.63)"/>
+<path fill="white" d="M0 385Q300 320 700 410Q1100 310 1400 390V460H0Z"/>
+<g transform="translate(252 335) rotate(9)">
+<ellipse rx="83" ry="77" fill="#fff" stroke="#f6dfe1" stroke-width="5"/>
+<circle cy="-102" r="65" fill="white"/>
+<path d="M-57 -59Q0 -34 57 -59M34 -51L48 10" stroke="#de3649" stroke-width="26" stroke-linecap="round" fill="none"/>
+<path d="M-65 -127Q-45 -231 65 -127Z" fill="#e43c51"/><rect x="-73" y="-140" width="146" height="24" rx="12" fill="white"/><circle cx="-16" cy="-181" r="17" fill="white"/>
+<circle cx="-25" cy="-104" r="6"/><circle cx="25" cy="-104" r="6"/><path d="M-4 -99L19 -89L-6 -85Z" fill="#ff9237"/>
+<path d="M-12 -79Q0 -68 12 -79" stroke="#603537" stroke-width="4" fill="none"/>
+<g fill="#ffacac"><ellipse cx="-39" cy="-89" rx="12" ry="7"/><ellipse cx="39" cy="-89" rx="12" ry="7"/></g></g>
+<g transform="translate(1160 350) rotate(-8)"><rect x="-75" y="-52" width="150" height="110" rx="12" fill="#df394d"/><rect x="-84" y="-75" width="168" height="36" rx="9" fill="#ff6872"/><path d="M0 58V-76C-110 -148 -30 -165 0 -76C30 -165 110 -148 0 -76" stroke="#ffce60" stroke-width="22" fill="none"/></g></svg>
+<main>
+<header><h1>Christmas Carnival</h1><h2>Switch To JOY</h2></header>
+<p id="voucherNumber"></p>
+<p id="giftStatus" role="status">Checking your gift voucher…</p>
+<div class="wheel"><canvas width="1800" height="1800" aria-hidden="true"></canvas>
+<svg class="pin" viewBox="0 0 60 76"><path d="M6 32A25 25 0 1 1 54 32L30 71Z" fill="#ffbb39" stroke="#fff6dc" stroke-width="5"/><circle cx="30" cy="25" r="11" fill="#e53d51"/></svg>
+<button id="spin" disabled>SPIN</button></div>
+<p id="assignedGift" hidden></p>
+<a id="back" href="./gift-counter.html">Return to gift counter</a>
+</main>
+<dialog id="result" aria-labelledby="resultTitle"><h3 id="resultTitle">🎄 Your gift 🎄</h3><p id="answer"></p><button id="done">Next player</button></dialog>
+<script type="module" src="./adapter.js?v=13"></script></html>
