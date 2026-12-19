@@ -24,13 +24,23 @@
 /* Prevent double-tap zoom while retaining pinch zoom. */
 html,body,button,a,input{touch-action:manipulation}
 
-.staff-page main{max-width:1100px}
-.staff-page .staffgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.staff-page main{max-width:1580px}
+.staff-page .staffLayout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start;margin-top:20px}
+.staff-page .staffTVPanel{margin:0;padding:16px;position:sticky;top:14px}
+.staff-page .boothStatus{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+.staff-page .boothChip{display:flex;align-items:center;min-height:44px;padding:10px 12px}
+.staff-page .boothStation{display:grid;gap:7px;padding:10px;border:1px solid #efd1d5;border-radius:12px;background:#fffdfc}
+.staff-page .boothStation .boothChip{margin:0}
+.staff-page .boothStation select{width:100%;min-width:0}
+.staff-page .boothStation .primary{padding:10px 8px}
+.staff-page .staffgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .staff-page .staffrow{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:20px;min-width:0}
 .staff-page .staffgame{min-width:0}
 .staff-page .staffdetails{min-width:0}
 .staff-page .staffrow .primary{width:100%;margin-top:10px}
 @media(max-width:560px){
+ .staff-page main{max-width:100%}
+ .staff-page .staffgrid{grid-template-columns:minmax(0,1fr)}
  .staff-page .staffgrid{gap:8px}
  .staff-page .staffrow{padding:10px;gap:8px}
  .staff-page .staffgame{flex-direction:column;align-items:flex-start;gap:6px}
@@ -38,6 +48,7 @@ html,body,button,a,input{touch-action:manipulation}
  .staff-page .staffrow .number{font-size:22px}
  .staff-page .staffrow .primary{padding:10px 4px}
 }
+@media(max-width:980px){.staff-page .staffLayout{grid-template-columns:minmax(0,1fr)}.staff-page .staffTVPanel{position:static}.staff-page .boothStatus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .brand{display:flex;align-items:center;gap:10px}.brand-logo{width:46px;height:38px;object-fit:contain;display:block}
 

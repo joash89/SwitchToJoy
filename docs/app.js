@@ -5,13 +5,13 @@ if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false,couponRate=5,rulesAccepted=false,ruleLang='en';
-const boothChoices=[1,2,3],selectedBooths={};
+const boothChoices=[1,2,3],selectedBooths={},selectedTVGames={};
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="./images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. The coupon rate for new tickets can be changed in Gift & coupon settings.</p></section>
-  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a> · <a href="./gift-inventory-manager.html?v=2">Gift &amp; coupon settings</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a> · <a href="./gift-inventory-manager.html?v=2">Gift &amp; coupon settings</a></p></section><div class="staffLayout"><aside class="panel staffTVPanel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></aside><div id="staffgrid" class="staffgrid"></div></div><div id="error" class="error" role="alert"></div>
   <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
   <section class="panel"><h2>Queue reset</h2><p>Clear all game tickets and completed totals, and invalidate all gift vouchers. Remaining gift stock is kept. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
   <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear queues and totals, and invalidate all gift vouchers.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
@@ -299,9 +299,24 @@ function renderQueues(){
     const coupons=queues.reduce((sum,q)=>sum+q.earnedCoupons,0);
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
-    const used=new Set(queues.flatMap(q=>(q.called||[]).map(t=>t.booth).filter(Boolean)));
+    const activeTickets=queues.flatMap((q,game)=>(q.called||[]).map(t=>({...t,game,gameName:q.name})));
+    const used=new Set(activeTickets.map(t=>Number(t.booth)).filter(Boolean));
     const free=boothChoices.filter(b=>!used.has(b));
-    document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>`<span class="boothChip ${used.has(b)?'busy':'free'}">TV ${b} · ${used.has(b)?'In use':'Available'}</span>`).join('');
+    document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>{
+      const current=activeTickets.find(t=>Number(t.booth)===b);
+      if(current)return `<div class="boothStation"><span class="boothChip busy">TV ${b} · ${current.status==='in-game'?'In Game':'In use'}</span><strong>${current.number}</strong><span class="muted">${current.gameName}</span></div>`;
+      const waitingGames=queues.map((q,game)=>({q,game})).filter(x=>x.q.waiting>0);
+      const selected=waitingGames.some(x=>x.game===selectedTVGames[b])?selectedTVGames[b]:waitingGames[0]?.game;
+      return `<div class="boothStation"><span class="boothChip free">TV ${b} · Available</span><select data-tv-game="${b}" ${!waitingGames.length?'disabled':''}>${waitingGames.length?waitingGames.map(x=>`<option value="${x.game}" ${x.game===selected?'selected':''}>${x.q.name} · ${x.q.waiting} waiting</option>`).join(''):'<option>No waiting games</option>'}</select><button class="primary" data-call-tv="${b}" ${!waitingGames.length?'disabled':''}>Call next to TV ${b}</button></div>`;
+    }).join('');
+    document.querySelectorAll('[data-tv-game]').forEach(select=>select.onchange=()=>{selectedTVGames[select.dataset.tvGame]=Number(select.value)});
+    document.querySelectorAll('[data-call-tv]').forEach(button=>button.onclick=async()=>{
+      const booth=Number(button.dataset.callTv),select=document.querySelector(`[data-tv-game="${booth}"]`);
+      if(!select)return;
+      button.disabled=true;
+      try{await post('/api/next',{game:Number(select.value),booth});document.querySelector('#error').textContent=''}
+      catch(e){document.querySelector('#error').textContent=e.message;button.disabled=false}
+    });
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
       const called=(q.called||[]).map(t=>{
         const playing=t.status==='in-game';
