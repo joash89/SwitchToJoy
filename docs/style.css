@@ -119,6 +119,7 @@ dialog.giftReveal{text-align:center;width:min(480px,90vw);padding:32px 24px}
 .gameActions{flex-wrap:wrap;align-items:stretch}.gameActions .startGame{background:#16834a;color:white;border:0;flex:1 1 118px}
 .gameActions .primary{flex:1 1 105px}.gameActions .cancel{margin:0;flex:0 0 auto}
 .calledList .gameStatus{margin:4px 0}
+.calledNumberRow{display:flex;align-items:center;justify-content:space-between;gap:10px}.calledNumberRow .number{min-width:0}.speakCall{background:#d6f7f2;color:#08776e;border:0;white-space:nowrap;padding:9px 12px}.speakCall:active{transform:scale(.98)}
 
 .ticketNumberRow{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,18px);margin:12px 0}
 .ticketNumberRow .ticketGameIcon{display:block;width:clamp(62px,17vw,130px);aspect-ratio:4/3;object-fit:cover;border-radius:12px;flex-shrink:0}

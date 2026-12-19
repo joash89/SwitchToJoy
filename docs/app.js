@@ -256,12 +256,27 @@ function renderQueues(){
       const called=(q.called||[]).map(t=>{
         const playing=t.status==='in-game';
         const actionAttrs=`data-game-index="${i}" data-number="${t.number}"`;
-        return `<div class="calledBooth"><div class="number">${t.number}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p> <span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
+        return `<div class="calledBooth"><div class="calledNumberRow"><div class="number">${t.number}</div>${playing?'':`<button class="speakCall" type="button" data-speak-call="${t.number}" data-speak-booth="${t.booth||''}" aria-label="Play call for ${t.number}">🔊 Play call</button>`}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p> <span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
       }).join('');
       const selected=free.includes(selectedBooths[i])?selectedBooths[i]:free[0];
       return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="./images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails">${called}<p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><label class="boothSelect">Assign TV<select data-booth="${i}" ${!free.length?'disabled':''}>${free.length?free.map(b=>`<option value="${b}" ${b===selected?'selected':''}>TV ${b}</option>`).join(''):'<option>All TVs in use</option>'}</select></label><button class="primary" data-next="${i}" ${!q.waiting||!free.length?'disabled':''}>Call next</button></div></article>`;
     }).join('');
     document.querySelectorAll('[data-booth]').forEach(select=>select.onchange=()=>{selectedBooths[select.dataset.booth]=Number(select.value)});
+    document.querySelectorAll('[data-speak-call]').forEach(button=>button.onclick=()=>{
+      if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
+        document.querySelector('#error').textContent='Voice calling is not supported by this browser.';
+        return;
+      }
+      const number=button.dataset.speakCall;
+      const spokenNumber=number.replace(/^G([1-4])-([0-9]+)$/,(_,gameNumber,digits)=>`G ${gameNumber}, ${digits.split('').join(' ')}`);
+      const destination=button.dataset.speakBooth?`Please proceed to TV ${button.dataset.speakBooth}.`:'Please proceed to the game area.';
+      const announcement=new SpeechSynthesisUtterance(`Now calling ${spokenNumber}. ${destination}`);
+      announcement.lang='en-GB';
+      announcement.rate=0.9;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(announcement);
+      document.querySelector('#error').textContent='';
+    });
     document.querySelector('#report').innerHTML='<table><thead><tr><th>Game</th><th>Issued</th><th>Completed</th><th>Pax</th><th>Coupons</th><th>No show</th><th>Canceled</th></tr></thead><tbody>'+queues.map(q=>`<tr><td>${q.name}</td><td>${q.issued}</td><td>${q.completed}</td><td>${q.completedPax}</td><td>${q.earnedCoupons}</td><td>${q.noShows}</td><td>${q.canceled}</td></tr>`).join('')+'</tbody></table>';
     document.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
