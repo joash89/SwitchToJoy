@@ -4,7 +4,6 @@ if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
-let alertAudio=null,alertsEnabled=false;
 const boothChoices=[1,2,3],selectedBooths={};
 const rm=n=>n+' coupons';
 function shell(){
@@ -88,25 +87,6 @@ function exportReport(){
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   const a=document.createElement('a');a.href=url;a.download='christmas-carnival-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function enableAlerts(){
-  try{
-    const Audio=window.AudioContext||window.webkitAudioContext;
-    if(Audio){alertAudio=alertAudio||new Audio();await alertAudio.resume()}
-    alertsEnabled=!!alertAudio||typeof navigator.vibrate==='function';
-    document.querySelector('#alertButton').textContent=alertsEnabled?'Alerts enabled':'Alerts unavailable on this device';
-  }catch{document.querySelector('#alertButton').textContent='Alerts unavailable on this device'}
-}
-function playAlert(){
-  if(!alertsEnabled)return;
-  try{
-    navigator.vibrate?.([200,100,200]);
-    if(alertAudio){
-      const osc=alertAudio.createOscillator(),gain=alertAudio.createGain(),t=alertAudio.currentTime;
-      osc.frequency.value=740;gain.gain.setValueAtTime(0.12,t);gain.gain.exponentialRampToValueAtTime(0.001,t+0.45);
-      osc.connect(gain);gain.connect(alertAudio.destination);osc.start(t);osc.stop(t+0.45);
-    }
-  }catch{}
-}
 async function post(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to complete request');return data;
@@ -128,8 +108,7 @@ function showReceipt(){
   document.querySelector('.hero').hidden=true;
   document.querySelector('header').after(panel);
   panel.hidden=false;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="alertButton" class="cancel">Enable call alerts</button><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
-  document.querySelector('#alertButton').onclick=enableAlerts;
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
   document.querySelector('#homeLink').onclick=()=>{
     if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
   };
@@ -203,7 +182,7 @@ async function refreshTicket(){
     }
     if(!response.ok)return;
     const ticket=await response.json();
-    if(receipt?.number===number){if(receipt.status==='waiting'&&ticket.status==='called')playAlert();receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
+    if(receipt?.number===number){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); updateCountdown()}
   }catch{}
 }
 setInterval(updateCountdown,1000);
