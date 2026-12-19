@@ -69,12 +69,13 @@ async function loadAvailableGifts(){
     $('#giftNames').replaceChildren(...names.map(name=>{
       const li=document.createElement('li');li.textContent=name;return li;
     }));
-    $('#availableGifts').hidden=!names.length;
+    if(!result.open)$('#availableGifts').hidden=!names.length;
   }catch{}
 }
 async function verifyGift(){
   if(!/^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(code)){
     status.textContent='Please verify a gift voucher at the counter first.';
+    $('#back').textContent='Go to Gift Counter';
     return;
   }
   $('#voucherNumber').textContent=code;
@@ -85,7 +86,6 @@ async function verifyGift(){
     if(!gift.stockAvailable)throw Error('No gifts currently in stock.');
     ready=true;
     spin.disabled=false;
-    loadAvailableGifts();
     status.textContent='Tap SPIN to reveal your gift.';
   }catch(error){status.textContent=error.message}
 }
@@ -126,4 +126,5 @@ spin.onclick=async()=>{
 };
 $('#done').onclick=()=>{location.href='./gift-counter.html'};
 drawWheel();
+loadAvailableGifts();
 verifyGift();
