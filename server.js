@@ -5,8 +5,8 @@ const {qrSvg}=require('./qr');
 const games=['Mario Kart','Sports','Pico Park','Rabbids'];
 function fresh(){return {queues:games.map(name=>({name,next:1,tickets:[]}))}}
 const WAIT_MS=5*60*1000;
-function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
-  let state=dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh();
+function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now,store=null,initialState=null}={}){
+  let state=initialState||(dataFile&&fs.existsSync(dataFile)?JSON.parse(fs.readFileSync(dataFile,'utf8')):fresh());
   while(state.queues.length<games.length)state.queues.push({name:games[state.queues.length],next:1,tickets:[]});
   state.queues.forEach((q,i)=>{q.name=games[i]});
   state.queues.forEach(q=>q.tickets.forEach(t=>{if(t.status==='called'&&!t.calledAt)t.calledAt=new Date(now()).toISOString()}));
@@ -16,7 +16,17 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
     if(t.status==='called'&&!booths.includes(t.booth))t.booth=booths.find(b=>!occupied().has(b))||null;
   }
   const clients=new Set();
-  function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
+  async function save(){
+    if(store){
+      try{await store.write(state)}catch(error){state=await store.read();broadcast();throw error}
+    }else if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}
+  }
+  let pending=Promise.resolve();
+  function enqueue(action){
+    const job=pending.then(action);
+    pending=job.catch(()=>{});
+    return job;
+  }
   function ticketView(ticket){
     const q=state.queues.find(q=>q.tickets.includes(ticket));
     const index=q?.tickets.indexOf(ticket)??0;
@@ -28,18 +38,18 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
     noShows:q.tickets.filter(t=>t.status==='no-show'||t.status==='expired').length,
     canceled:q.tickets.filter(t=>t.status==='canceled').length}))}
   function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients)c.write(msg)}
-  function expire(){
+  async function expire(){
     let changed=false;
     for(const q of state.queues)for(const t of q.tickets){
       if(t.status==='called' && now()-Date.parse(t.calledAt)>=WAIT_MS){t.status='expired';changed=true}
     }
-    if(changed){save();broadcast()}
+    if(changed){await save();broadcast()}
   }
   function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(obj))}
-  const server=http.createServer(async(req,res)=>{
+  async function handle(req,res){
     try{
       const url=new URL(req.url,'http://localhost');
-      expire();
+      await expire();
       if(req.method==='GET'&&/^\/api\/tickets\/G[1-4]-\d+$/.test(url.pathname)){
         const number=url.pathname.split('/').pop();
         const ticket=state.queues.flatMap(q=>q.tickets).find(t=>t.number===number&&(!url.searchParams.has('created')||t.created===url.searchParams.get('created')));
@@ -57,7 +67,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         if(!ticket)return json(res,404,{error:'Ticket not found'});
         if(ticket.status==='canceled')return json(res,200,ticket);
         if(!['waiting','called'].includes(ticket.status))return json(res,409,{error:'Ticket can no longer be canceled'});
-        ticket.status='canceled';save();broadcast();return json(res,200,ticket);
+        ticket.status='canceled';await save();broadcast();return json(res,200,ticket);
       }
       if(req.method==='GET'&&url.pathname==='/api/queues')return json(res,200,snapshot());
       if(req.method==='GET'&&url.pathname==='/api/qr'){
@@ -70,7 +80,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         let input;try{input=JSON.parse(body)}catch{return json(res,400,{error:'Invalid request'})}
         if(url.pathname==='/api/reset'){
           if(input?.password!=='123456')return json(res,403,{error:'Incorrect reset password'});
-          state=fresh();save();broadcast();return json(res,200,{ok:true});
+          state=fresh();await save();broadcast();return json(res,200,{ok:true});
         }
         const q=state.queues[input.game];
         if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
@@ -78,13 +88,13 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
           const current=q.tickets.find(t=>t.status==='called'&&t.number===input.number);
           if(!current)return json(res,409,{error:'This ticket is no longer called'});
           if(!['completed','no-show'].includes(input.outcome))return json(res,400,{error:'Choose an outcome'});
-          current.status=input.outcome;save();broadcast();return json(res,200,{ok:true});
+          current.status=input.outcome;await save();broadcast();return json(res,200,{ok:true});
         }
         if(url.pathname==='/api/tickets'){
           if(!Number.isInteger(input.pax)||input.pax<1||input.pax>4)return json(res,400,{error:'Pax must be 1–4'});
           const number='G'+(input.game+1)+'-'+String(q.next++).padStart(3,'0');
           const ticket={number,pax:input.pax,total:input.pax*5,status:'waiting',created:new Date(now()).toISOString()};
-          q.tickets.push(ticket);save();broadcast();return json(res,201,ticketView(ticket));
+          q.tickets.push(ticket);await save();broadcast();return json(res,201,ticketView(ticket));
         }
         let booth=input.booth;
         if(booth===undefined){
@@ -96,7 +106,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         if(occupied().has(booth))return json(res,409,{error:'That TV is already in use'});
         const next=q.tickets.find(t=>t.status==='waiting');
         if(next){next.status='called';next.booth=booth;next.calledAt=new Date(now()).toISOString()}
-        save();broadcast();return json(res,200,{now:next?.number||null,booth:next?.booth||null});
+        await save();broadcast();return json(res,200,{now:next?.number||null,booth:next?.booth||null});
       }
       if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png','/images/agape-logo.png'].includes(url.pathname)){
         res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public',url.pathname)));
@@ -108,10 +118,30 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
       }
       json(res,404,{error:'Not found'});
     }catch(e){console.error(e);if(!res.headersSent)json(res,500,{error:'Unable to process request'});else res.end()}
-  });
-  const expiryTimer=setInterval(expire,1000);expiryTimer.unref();
+  }
+  const server=http.createServer((req,res)=>{enqueue(()=>handle(req,res)).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()})});
+  let expiryPending=false;
+  const expiryTimer=setInterval(()=>{
+    if(expiryPending)return;
+    expiryPending=true;
+    enqueue(expire).catch(error=>console.error('Queue expiry could not be saved:',error.message)).finally(()=>{expiryPending=false});
+  },1000);expiryTimer.unref();
   server.on('close',()=>clearInterval(expiryTimer));
   return server;
 }
-if(require.main===module){const port=Number(process.env.PORT||3000);createApp().listen(port,'0.0.0.0',()=>console.log('Game Queue running on http://localhost:'+port))}
+if(require.main===module){
+  (async()=>{
+    const port=Number(process.env.PORT||3000);
+    let store=null,initialState=null;
+    if(process.env.DATABASE_URL){
+      const {openStore}=require('./supabase-store');
+      store=await openStore(process.env.DATABASE_URL,fresh());
+      initialState=await store.read();
+      console.log('Supabase database connected');
+    }else if(process.env.RENDER){
+      throw Error('Set DATABASE_URL in Render to connect the Supabase branch.');
+    }else console.log('Using local data.json for development');
+    createApp({store,initialState}).listen(port,'0.0.0.0',()=>console.log('SwitchToJoy running on http://localhost:'+port));
+  })().catch(error=>{console.error('Startup failed:',error.message);process.exitCode=1});
+}
 module.exports={createApp};

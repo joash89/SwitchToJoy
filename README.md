@@ -26,3 +26,13 @@ Deploy as a Node web service with build command `npm install` and start command 
 Each game has its own ticket sequence. Calling next completes the current ticket and calls the next waiting ticket. Coupon totals are displayed without payment processing.
 
 Run tests with `npm test`.
+
+## Supabase branch
+
+The server stores all queue state in Supabase Postgres when `DATABASE_URL` is set. It creates the `switchtojoy_app.queue_state` table on first startup. Local development without a connection string uses `data.json`. Render requires the database connection string and will stop at startup if it is missing.
+
+In Supabase, open **Connect**, choose the **Session pooler** connection string, and fill in your database password. In Render, open the SwitchToJoy service, set the branch to `supabase` and add `DATABASE_URL` under **Environment**. Redeploy. Use the connection string shown by Supabase, including its SSL settings. Keep the value in Render's environment and out of GitHub.
+
+The Supabase publishable API key is not required for this server connection. Existing local `data.json` records are not imported automatically. Export or migrate any records you need before switching the running service to this branch.
+
+Use one Render instance for the queue service. The database revision check rejects conflicting writes from another instance. The server broadcasts changes to connected browsers after a successful save.
