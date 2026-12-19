@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Switch To Joy | Fixed Gift Inventory Setup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff5f4;color:#401d27;font:16px system-ui,sans-serif}main{max-width:880px;margin:0 auto;padding:24px}h1{color:#86192e}h2{margin:0 0 10px;font-size:20px}section{background:white;border:1px solid #efc9cf;border-radius:18px;padding:20px;margin:16px 0}button,a{font:inherit}button{background:#902139;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:750}button:disabled{opacity:.5}input:not([type=checkbox]),textarea{font:inherit;border:1px solid #dcaeb8;border-radius:8px;padding:10px;width:100%;min-width:0}textarea{font:13px ui-monospace,monospace;min-height:180px}.row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;border-top:1px solid #f2d9de;padding:12px 0}.row label{font-size:13px;font-weight:700}.row input{display:block;margin-top:5px}.row input[type=checkbox]{height:22px;width:22px}.muted{color:#775661;font-size:14px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}a{color:#902139}#status{font-weight:700;min-height:1em}@media(max-width:600px){.row{grid-template-columns:1fr 1fr}.row label:first-child{grid-column:1/-1}main{padding:14px}}
+</style></head><body><main>
+<h1>Fixed Gift Inventory</h1><p>Switch To Joy · Christmas Carnival</p>
+<section><h2>Gift setup</h2><p>Lower order numbers are allocated first. When that gift runs out, the system moves to the next available gift. Enter the actual remaining quantities.</p><div class="actions"><button id="load">Load current inventory</button><button id="add">Add gift</button></div><div id="rows"></div><p id="status" role="status"></p></section>
+<section><h2>Apply inventory changes</h2><p>Prepare an SQL update, then run it in your Supabase SQL Editor. Changes are only applied after you execute the query.</p><div class="actions"><button id="generate">Generate SQL</button><button id="copy">Copy SQL</button></div><textarea id="sql" readonly aria-label="Inventory SQL"></textarea><p><a href="https://supabase.com/dashboard/project/dwzpwbyoaxaywffcqjxx/sql/new" target="_blank" rel="noopener">Open Supabase SQL Editor</a></p><p class="muted">Existing stock is checked before updates so a redemption made after loading the inventory cannot accidentally be overwritten. Reload inventory if stock has changed.</p></section>
+<p><a href="./staff.html">Return to Staff Dashboard</a></p>
+</main><script>
+const rows=document.querySelector('#rows'),status=document.querySelector('#status'),output=document.querySelector('#sql');
+let loaded=false;
+function addRow(gift={}){
+  const row=document.createElement('div');row.className='row';
+  row.dataset.id=gift.id??'';row.dataset.stock=gift.stock??'';
+  row.innerHTML='<label>Gift name<input name="name" maxlength="100" required></label><label>Order<input name="priority" type="number" step="1"></label><label>Stock<input name="stock" type="number" min="0" step="1"></label><label>Enabled<input name="enabled" type="checkbox"></label>';
+  row.querySelector('[name=name]').value=gift.name||'';
+  row.querySelector('[name=priority]').value=gift.priority??rows.children.length+1;
+  row.querySelector('[name=stock]').value=gift.stock??0;
+  row.querySelector('[name=enabled]').checked=gift.enabled!==false;
+  rows.append(row);
+}
+document.querySelector('#add').onclick=()=>addRow();
+document.querySelector('#load').onclick=async()=>{
+  status.textContent='Loading inventory…';
+  try{
+    const response=await fetch('https://dwzpwbyoaxaywffcqjxx.supabase.co/rest/v1/rpc/switchtojoy_action',{
+      method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_o6kbd71TaJcMn5CwdX3TbQ_DZC6qGMi'},
+      body:JSON.stringify({p_action:'gift_summary',p_payload:{}})
+    });
+    const data=await response.json();
+    if(!response.ok||!Array.isArray(data.body?.inventory))throw Error('Install the latest Switch To Joy SQL first.');
+    rows.replaceChildren();data.body.inventory.forEach(addRow);loaded=true;status.textContent='Inventory loaded. Edit the values and generate SQL.';
+  }catch(error){status.textContent=error.message}
+};
+function quote(value){return "'"+String(value).replace(/'/g,"''")+"'"}
+document.querySelector('#generate').onclick=()=>{
+  if(!loaded){status.textContent='Load the current inventory before generating changes.';return}
+  const commands=[];
+  for(const row of rows.children){
+    const name=row.querySelector('[name=name]').value.trim();
+    const priority=Number(row.querySelector('[name=priority]').value);
+    const stock=Number(row.querySelector('[name=stock]').value);
+    const enabled=row.querySelector('[name=enabled]').checked;
+    if(!name||!Number.isSafeInteger(priority)||!Number.isSafeInteger(stock)||stock<0){status.textContent='Enter a valid name, order and stock for every gift.';return}
+    if(row.dataset.id){
+      commands.push('update public.switchtojoy_gift_items set name='+quote(name)+', priority='+priority+', stock='+stock+', enabled='+enabled+' where id='+Number(row.dataset.id)+' and stock='+Number(row.dataset.stock)+';');
+      commands.push("if not found then raise exception 'Inventory changed. Reload inventory and generate SQL again.'; end if;");
+    }else{
+      commands.push('insert into public.switchtojoy_gift_items(name,priority,stock,enabled) values('+quote(name)+','+priority+','+stock+','+enabled+');');
+    }
+  }
+  const body=commands.map(line=>'  '+line).join('\n');
+  let suffix=0,delimiter='$inventory$';
+  while(body.includes(delimiter))delimiter='$inventory'+(++suffix)+'$';
+  output.value="begin;\n"+"do "+delimiter+"\nbegin\n"+body+"\nend;\n"+delimiter+";\ncommit;";
+  status.textContent='SQL ready. Copy it into Supabase and run it.';
+};
+document.querySelector('#copy').onclick=async()=>{
+  if(!output.value)return;
+  try{await navigator.clipboard.writeText(output.value);status.textContent='SQL copied.'}
+  catch{output.focus();output.select();status.textContent='SQL selected. Copy it using your device.'}
+};
+</script></body></html>
