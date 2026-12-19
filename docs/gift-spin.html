@@ -52,15 +52,15 @@ textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-ra
 <g fill="#ffacac"><ellipse cx="-39" cy="-89" rx="12" ry="7"/><ellipse cx="39" cy="-89" rx="12" ry="7"/></g></g>
 <g transform="translate(1160 350) rotate(-8)"><rect x="-75" y="-52" width="150" height="110" rx="12" fill="#df394d"/><rect x="-84" y="-75" width="168" height="36" rx="9" fill="#ff6872"/><path d="M0 58V-76C-110 -148 -30 -165 0 -76C30 -165 110 -148 0 -76" stroke="#ffce60" stroke-width="22" fill="none"/></g></svg>
 <main>
-<header><h1>Christmas Carnival</h1><h2>Switch To JOY</h2></header>
+<header><h1>Christmas Carnival</h1><h2>Fixed Gift Reveal</h2></header>
 <p id="voucherNumber"></p>
 <p id="giftStatus" role="status">Checking your gift voucher…</p>
-<section id="availableGifts" hidden><h3>Available gifts</h3><ul id="giftNames"></ul><p>Gifts are allocated in the configured order.</p></section>
+<section id="availableGifts" hidden><h3>Gift inventory</h3><ul id="giftNames"></ul></section>
 <div class="wheel"><canvas width="1800" height="1800" aria-hidden="true"></canvas>
-<svg class="pin" viewBox="0 0 60 76"><path d="M6 32A25 25 0 1 1 54 32L30 71Z" fill="#ffbb39" stroke="#fff6dc" stroke-width="5"/><circle cx="30" cy="25" r="11" fill="#e53d51"/></svg>
+
 <button id="spin" disabled>SPIN</button></div>
 <p id="assignedGift" hidden></p>
 <a id="back" href="./gift-counter.html">Return to gift counter</a>
 </main>
 <dialog id="result" aria-labelledby="resultTitle"><h3 id="resultTitle">🎄 Your gift 🎄</h3><p id="answer"></p><button id="done">Next player</button></dialog>
-<script type="module" src="./adapter.js?v=15"></script></html>
+<script type="module" src="./adapter.js?v=16"></script></html>
