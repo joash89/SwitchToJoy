@@ -4,10 +4,11 @@ const spin=$('#spin'),status=$('#giftStatus'),result=$('#result');
 const code=(new URLSearchParams(location.search).get('code')||'').trim().toUpperCase();
 let ready=false,busy=false,angle=0;
 let audio=null;
-let inventory=[];
+let inventory=[],wheelSegments=[];
 const giftColors=['#ffe4a8','#9edbc9','#ffc1c8','#287f70','#b7c8f4','#f9d197','#b8e5b5','#d8b0e9'];
 function drawWheel(){
   const c=context,tau=Math.PI*2;
+  wheelSegments=[];
   const total=inventory.reduce((sum,item)=>sum+item.stock,0);
   // For normal event quantities, each physical gift gets one slice.
   // Very large inventories use proportional groups to keep the chart legible and responsive.
@@ -36,6 +37,7 @@ function drawWheel(){
   let start=-Math.PI/2;
   for(const part of parts){
     const size=tau*part.count/total,center=start+size/2;
+    wheelSegments.push({name:part.name,center});
     c.save();c.rotate(center);
     c.beginPath();c.moveTo(0,0);c.arc(0,0,790,-size/2,size/2);c.closePath();
     c.fillStyle=giftColors[part.index%giftColors.length];c.fill();
@@ -76,6 +78,13 @@ function displayResult(gift){
   ready=false;
   spin.disabled=true;
   const name=gift.giftName||'Gift already redeemed';
+  // The pointer marks the recorded fixed gift after redemption, rather than selecting it.
+  const segment=wheelSegments.find(item=>item.name===gift.giftName);
+  if(segment){
+    angle=((-90-segment.center*180/Math.PI)%360+360)%360;
+    canvas.style.transform='rotate('+angle+'deg)';
+    $('#resultPointer').hidden=false;
+  }
   status.textContent='Redeemed · gift recorded';
   $('#assignedGift').textContent=name;
   $('#assignedGift').hidden=false;
@@ -124,6 +133,7 @@ spin.onclick=async()=>{
   busy=true;
   spin.disabled=true;
   status.textContent='Spinning…';
+  $('#resultPointer').hidden=true;
   $('#back').hidden=true;
   try{
     try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}
