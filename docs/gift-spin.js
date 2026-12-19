@@ -3,6 +3,7 @@ const canvas=$('canvas'),context=canvas.getContext('2d');
 const spin=$('#spin'),status=$('#giftStatus'),result=$('#result');
 const code=(new URLSearchParams(location.search).get('code')||'').trim().toUpperCase();
 let ready=false,busy=false,angle=0;
+let wheelFrame=0,rotationSpeed=600;
 let audio=null;
 let inventory=[],wheelSegments=[];
 const giftColors=['#ffe4a8','#9edbc9','#ffc1c8','#287f70','#b7c8f4','#f9d197','#b8e5b5','#d8b0e9'];
@@ -74,37 +75,70 @@ async function request(action){
   if(!response.ok)throw Error(data.error||'Unable to load gift voucher.');
   return data;
 }
+function applyAngle(value){
+  angle=value;
+  canvas.style.transform='rotate('+value+'deg)';
+}
+function startContinuousSpin(){
+  const start=performance.now();
+  let previous=start,lastTick=Math.floor(angle/27);
+  const tick=now=>{
+    const elapsed=now-start;
+    const delta=Math.min(50,now-previous)/1000;
+    previous=now;
+    // Smoothly slow to a steady speed while waiting for the recorded fixed gift.
+    rotationSpeed=600+280*Math.max(0,1-elapsed/3200)**2;
+    applyAngle(angle+rotationSpeed*delta);
+    const currentTick=Math.floor(angle/27);
+    if(currentTick!==lastTick){playNote(780);lastTick=currentTick}
+    wheelFrame=requestAnimationFrame(tick);
+  };
+  wheelFrame=requestAnimationFrame(tick);
+}
+function stopContinuousSpin(){
+  cancelAnimationFrame(wheelFrame);
+  wheelFrame=0;
+}
 async function alignRecordedGift(gift,animate=false){
   let segment=wheelSegments.find(item=>item.name===gift.giftName);
   if(!segment&&gift.giftName){
-    // An older or concurrently allocated gift may no longer be in the stock snapshot.
     inventory=[{name:gift.giftName,stock:1}];
     drawWheel();
     segment=wheelSegments[0];
   }
   if(!segment){$('#resultPointer').hidden=true;return}
   const target=-90-segment.center*180/Math.PI;
-  const destination=angle+((target-angle)%360+360)%360;
+  let distance=((target-angle)%360+360)%360;
   if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const motion=canvas.animate([
-      {transform:'rotate('+angle+'deg)'},
-      {transform:'rotate('+destination+'deg)'}
-    ],{duration:650,easing:'cubic-bezier(.16,.69,.14,1)'});
-    try{await motion.finished}catch{}
-  }
-  angle=destination%360;
-  canvas.style.transform='rotate('+angle+'deg)';
+    // Keep the same angular velocity when the continuous rotation enters its final slowdown.
+    if(distance<100)distance+=360;
+    const initial=angle;
+    const duration=2*distance/rotationSpeed*1000;
+    await new Promise(resolve=>{
+      const started=performance.now();
+      let lastTick=Math.floor(initial/27);
+      const coast=now=>{
+        const progress=Math.min((now-started)/duration,1);
+        applyAngle(initial+distance*(2*progress-progress*progress));
+        const currentTick=Math.floor(angle/27);
+        if(currentTick!==lastTick){playNote(780);lastTick=currentTick}
+        if(progress<1)requestAnimationFrame(coast);
+        else resolve();
+      };
+      requestAnimationFrame(coast);
+    });
+  }else applyAngle(angle+distance);
+  applyAngle((angle%360+360)%360);
   $('#resultPointer').hidden=false;
 }
 async function displayResult(gift,animate=false){
   ready=false;
   spin.disabled=true;
   const name=gift.giftName||'Gift already redeemed';
-  $('#availableGifts').hidden=true;
   await alignRecordedGift(gift,animate);
   status.textContent='Redeemed · gift recorded';
   $('#assignedGift').textContent=name;
-  $('#assignedGift').hidden=false;
+  $('#assignedGift').classList.add('revealed');
   $('#answer').textContent=name;
   if(!result.open)result.showModal();
 }
@@ -149,51 +183,26 @@ spin.onclick=async()=>{
   busy=true;
   spin.disabled=true;
   status.textContent='Spinning…';
-  $('#back').hidden=true;
+  $('#back').classList.add('isBusy');
   try{
     try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}
-    const end=angle+1800;
-    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:4200;
-    const motion=canvas.animate([{transform:'rotate('+angle+'deg)'},{transform:'rotate('+end+'deg)'}],{
-      duration,easing:'cubic-bezier(.16,.69,.14,1)'
-    });
-    let last=-1;
-    function tick(){
-      if(motion.playState!=='running')return;
-      const step=Math.floor((motion.effect.getComputedTiming().progress||0)*40);
-      if(step!==last){playNote(780);last=step}
-      requestAnimationFrame(tick);
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reducedMotion){
+      startContinuousSpin();
+      await new Promise(resolve=>setTimeout(resolve,3600));
     }
-    requestAnimationFrame(tick);
-    await motion.finished;
-    angle=end%360;
-    canvas.style.transform='rotate('+angle+'deg)';
-    // Keep moving while the database confirms the fixed allocation. The pointer's final position
-    // is aligned only to the recorded gift.
+    // The wheel keeps moving while the server records the fixed gift, then decelerates to it.
     status.textContent='Confirming your gift…';
-    let pendingMotion=null;
-    if(duration){
-      pendingMotion=canvas.animate([
-        {transform:'rotate('+angle+'deg)'},
-        {transform:'rotate('+(angle+360)+'deg)'}
-      ],{duration:1200,iterations:Infinity,easing:'linear'});
-    }
     let gift;
     try{gift=await request('redeem')}
-    finally{
-      if(pendingMotion){
-        angle=(angle+360*(pendingMotion.effect.getComputedTiming().progress||0))%360;
-        pendingMotion.cancel();
-        canvas.style.transform='rotate('+angle+'deg)';
-      }
-    }
-    await displayResult(gift,true);
+    finally{stopContinuousSpin()}
+    await displayResult(gift,!reducedMotion);
     [659,784,1047].forEach((hz,i)=>playNote(hz,i*.15));
   }catch(error){
     status.textContent=error.message;
     // If the network response was lost, recover the committed result before allowing another action.
     await verifyGift();
-  }finally{busy=false;$('#back').hidden=false}
+  }finally{stopContinuousSpin();busy=false;$('#back').classList.remove('isBusy')}
 };
 $('#done').onclick=()=>{location.href='./gift-counter.html'};
 drawWheel();

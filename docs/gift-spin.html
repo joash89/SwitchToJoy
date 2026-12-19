@@ -22,7 +22,7 @@ textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-ra
 #giftStatus{font-size:16px;font-weight:750;max-width:620px;padding:0 16px;margin:0}
 #voucherNumber{font-size:14px;font-weight:700;margin:0;color:#14594f}
 #spin:disabled{opacity:.65}
-#assignedGift{font-size:18px;font-weight:900;margin:0;overflow-wrap:anywhere}
+#assignedGift{font-size:18px;font-weight:900;margin:0;min-height:1.5em;overflow-wrap:anywhere;visibility:hidden}#assignedGift.revealed{visibility:visible}#back.isBusy{visibility:hidden}
 #back{color:#14594f;font-weight:750}
 #availableGifts{max-width:650px;padding:0 16px}
 #availableGifts h3{font-size:16px;margin:0 0 6px}
@@ -60,8 +60,8 @@ textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-ra
 <svg id="resultPointer" class="pin" viewBox="0 0 60 76" aria-hidden="true"><path d="M6 32A25 25 0 1 1 54 32L30 71Z" fill="#ffbb39" stroke="#fff6dc" stroke-width="5"/><circle cx="30" cy="25" r="11" fill="#e53d51"/></svg>
 
 <button id="spin" disabled>SPIN</button></div>
-<p id="assignedGift" hidden></p>
+<p id="assignedGift"></p>
 <a id="back" href="./gift-counter.html">Return to gift counter</a>
 </main>
 <dialog id="result" aria-labelledby="resultTitle"><h3 id="resultTitle">🎄 Your gift 🎄</h3><p id="answer"></p><button id="done">Next player</button></dialog>
-<script type="module" src="./adapter.js?v=22"></script></html>
+<script type="module" src="./adapter.js?v=23"></script></html>
