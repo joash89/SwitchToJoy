@@ -21,19 +21,25 @@ create table if not exists public.switchtojoy_tickets (
   number text not null,
   pax integer not null check(pax between 1 and 4),
   total integer not null,
-  status text not null check(status in ('waiting','called','completed','expired','no-show','canceled')),
+  status text not null check(status in ('waiting','called','in-game','completed','expired','no-show','canceled')),
   created text not null,
   booth integer check(booth between 1 and 3),
   called_at timestamptz,
   unique(game_id,sequence_number),
   unique(number)
 );
+-- In-game tickets keep their assigned TV until staff completes them.
+alter table public.switchtojoy_tickets add column if not exists started_at timestamptz;
+alter table public.switchtojoy_tickets drop constraint if exists switchtojoy_tickets_status_check;
+alter table public.switchtojoy_tickets add constraint switchtojoy_tickets_status_check
+  check(status in ('waiting','called','in-game','completed','expired','no-show','canceled'));
 create index if not exists switchtojoy_ticket_queue_idx
   on public.switchtojoy_tickets(game_id,status,sequence_number);
 create index if not exists switchtojoy_ticket_expiry_idx
   on public.switchtojoy_tickets(called_at) where status='called';
-create unique index if not exists switchtojoy_one_ticket_per_tv
-  on public.switchtojoy_tickets(booth) where status='called' and booth is not null;
+drop index if exists public.switchtojoy_one_ticket_per_tv;
+create unique index switchtojoy_one_ticket_per_tv
+  on public.switchtojoy_tickets(booth) where status in ('called','in-game') and booth is not null;
 
 create table if not exists public.switchtojoy_gifts (
   code text primary key default ('GIFT-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,12))),
@@ -144,10 +150,10 @@ from public.switchtojoy_tickets t where t.status='completed';
 create or replace function public.switchtojoy_ticket_json(t public.switchtojoy_tickets)
 returns jsonb language sql stable as $$
   select jsonb_build_object('number',t.number,'pax',t.pax,'total',t.total,
-    'status',t.status,'created',t.created,'booth',t.booth,'calledAt',t.called_at,
+    'status',t.status,'created',t.created,'booth',t.booth,'calledAt',t.called_at,'startedAt',t.started_at,
     'groupsAhead',case when t.status='waiting' then
       (select count(*) from public.switchtojoy_tickets a where a.game_id=t.game_id
-        and (a.status='called' or (a.status='waiting' and a.sequence_number<t.sequence_number)))
+        and (a.status in ('called','in-game') or (a.status='waiting' and a.sequence_number<t.sequence_number)))
       else 0 end,
     'gifts',(select coalesce(jsonb_agg(jsonb_build_object('code',g.code,'player',g.player_number,
       'redeemedAt',g.redeemed_at,'giftName',g.gift_name) order by g.player_number),'[]'::jsonb)
@@ -179,8 +185,8 @@ begin
       'issued',a.issued,'completed',a.completed,'noShows',a.no_shows,'canceled',a.canceled
     ) order by g.id) into response
     from public.switchtojoy_games g cross join lateral (
-      select coalesce(jsonb_agg(jsonb_build_object('number',t.number,'booth',t.booth)
-        order by t.sequence_number) filter(where t.status='called'),'[]'::jsonb) called,
+      select coalesce(jsonb_agg(jsonb_build_object('number',t.number,'booth',t.booth,'status',t.status)
+        order by t.sequence_number) filter(where t.status in ('called','in-game')),'[]'::jsonb) called,
         count(*) filter(where t.status='waiting') waiting,
         coalesce(sum(t.total) filter(where t.status='completed'),0) coupons,
         coalesce(sum(t.pax) filter(where t.status='completed'),0) pax,
@@ -258,7 +264,7 @@ begin
   elsif p_action='next' then
     if coalesce(p_payload->>'booth','') !~ '^[1-3]$' then return jsonb_build_object('status',400,'body',jsonb_build_object('error','Choose TV 1, 2 or 3')); end if;
     chosen_booth := (p_payload->>'booth')::int;
-    if exists(select 1 from public.switchtojoy_tickets where booth=chosen_booth and status='called') then
+    if exists(select 1 from public.switchtojoy_tickets where booth=chosen_booth and status in ('called','in-game')) then
       return jsonb_build_object('status',409,'body',jsonb_build_object('error','That TV is already in use'));
     end if;
     select * into ticket from public.switchtojoy_tickets where game_id=game_id_input and status='waiting'
@@ -274,10 +280,12 @@ begin
     return jsonb_build_object('status',200,'body',jsonb_build_object('now',ticket.number,'booth',ticket.booth));
   elsif p_action='resolve' then
     outcome := p_payload->>'outcome';
-    if coalesce(outcome,'') not in ('completed','no-show') then return jsonb_build_object('status',400,'body',jsonb_build_object('error','Choose an outcome')); end if;
-    update public.switchtojoy_tickets set status=outcome
-      where game_id=game_id_input and number=p_payload->>'number' and status='called' returning * into ticket;
-    if not found then return jsonb_build_object('status',409,'body',jsonb_build_object('error','This ticket is no longer called')); end if;
+    if coalesce(outcome,'') not in ('in-game','completed','no-show') then return jsonb_build_object('status',400,'body',jsonb_build_object('error','Choose an outcome')); end if;
+    update public.switchtojoy_tickets set status=outcome,
+      started_at=case when outcome='in-game' then clock_timestamp() else started_at end
+      where game_id=game_id_input and number=p_payload->>'number'
+        and (status='called' or (status='in-game' and outcome='completed')) returning * into ticket;
+    if not found then return jsonb_build_object('status',409,'body',jsonb_build_object('error','This ticket is no longer eligible for that action')); end if;
     if outcome='completed' then
       perform public.switchtojoy_issue_player_gifts(ticket.number,ticket.created,ticket.pax);
     end if;

@@ -248,7 +248,11 @@ function renderQueues(){
     const free=boothChoices.filter(b=>!used.has(b));
     document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>`<span class="boothChip ${used.has(b)?'busy':'free'}">TV ${b} · ${used.has(b)?'In use':'Available'}</span>`).join('');
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      const called=(q.called||[]).map(t=>`<div class="calledBooth"><div class="number">${t.number}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p><div class="dialogActions"><button class="primary" data-resolve="completed" data-game-index="${i}" data-number="${t.number}">Complete</button><button class="cancel" data-resolve="no-show" data-game-index="${i}" data-number="${t.number}">No show</button></div></div>`).join('');
+      const called=(q.called||[]).map(t=>{
+        const playing=t.status==='in-game';
+        const actionAttrs=`data-game-index="${i}" data-number="${t.number}"`;
+        return `<div class="calledBooth"><div class="number">${t.number}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p> <span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
+      }).join('');
       const selected=free.includes(selectedBooths[i])?selectedBooths[i]:free[0];
       return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="./images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails">${called}<p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><label class="boothSelect">Assign TV<select data-booth="${i}" ${!free.length?'disabled':''}>${free.length?free.map(b=>`<option value="${b}" ${b===selected?'selected':''}>TV ${b}</option>`).join(''):'<option>All TVs in use</option>'}</select></label><button class="primary" data-next="${i}" ${!q.waiting||!free.length?'disabled':''}>Call next</button></div></article>`;
     }).join('');
@@ -265,7 +269,7 @@ function renderQueues(){
       catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
     });
   }else{
-    document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="./images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><div class="calledList">${q.called?.length?q.called.map(t=>`<div><strong>${t.number}</strong><span class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</span></div>`).join(''):'<strong>—</strong>'}</div><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
+    document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="./images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><div class="calledList">${q.called?.length?q.called.map(t=>`<div><strong>${t.number}</strong><span class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</span>${t.status==='in-game'?'<span class="gameStatus playing">In Game</span>':''}</div>`).join(''):'<strong>—</strong>'}</div><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
   }
 }
 function exportReport(){
@@ -299,7 +303,7 @@ function showReceipt(){
   panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><section id="ticketGifts" hidden><h2>Your gift vouchers</h2><p>One fixed gift per player. Show each code at the gift counter.</p><div id="ticketGiftList"></div><button class="clearRedeemed" id="clearTicketRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="./?home=1">Back to home</a></div></section>`;
   document.querySelector('#clearTicketRedeemed').onclick=clearRedeemedVouchers;
   document.querySelector('#homeLink').onclick=()=>{
-    if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
+    if(!['waiting','called','in-game'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
   };
   document.querySelector('#cancelTicket').onclick=async()=>{
     if(!confirm('Cancel this ticket? You will lose your place in the queue.'))return;
@@ -338,8 +342,8 @@ function updateCountdown(){
   const card=document.querySelector('.issued');
   card.dataset.state=receipt.status;
   const booth=document.querySelector('#ticketBooth');
-  booth.hidden=receipt.status!=='called'||!receipt.booth;
-  booth.textContent=booth.hidden?'':'Proceed to TV '+receipt.booth;
+  booth.hidden=!['called','in-game'].includes(receipt.status)||!receipt.booth;
+  booth.textContent=booth.hidden?'':(receipt.status==='in-game'?'Playing at TV ':'Proceed to TV ')+receipt.booth;
   const ahead=document.querySelector('#groupsAhead');
   ahead.textContent=receipt.status==='waiting'&&Number.isInteger(receipt.groupsAhead)?`Groups ahead: ${receipt.groupsAhead}`:'';
   ahead.hidden=!ahead.textContent;
@@ -353,6 +357,11 @@ function updateCountdown(){
   if(receipt.status==='waiting'){status.textContent='Waiting for your number to be called. Your 5-minute timer will start when you are called.';timer.textContent='';return}
   if(receipt.status==='expired'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket expired. Please get a new ticket.';timer.textContent='00:00';return}
   if(receipt.status==='no-show'){document.querySelector('#newTicket').hidden=false;status.textContent='Ticket marked as no show.';timer.textContent='';return}
+  if(receipt.status==='in-game'){
+    status.textContent='In Game — enjoy your game!';
+    timer.textContent='';
+    return;
+  }
   if(receipt.status==='completed'){
     document.querySelector('#newTicket').hidden=false;
     status.textContent='Ticket completed.';
@@ -417,7 +426,7 @@ setInterval(()=>{
 },5000+Math.floor(Math.random()*1000));
 // A focused ticket refresh is the backup when the realtime notification is delayed.
 setInterval(()=>{
-  if(!document.hidden&&receipt&&['waiting','called'].includes(receipt.status))refreshTicket();
+  if(!document.hidden&&receipt&&['waiting','called','in-game'].includes(receipt.status))refreshTicket();
 },3000+Math.floor(Math.random()*1000));
 const selected=Number(new URLSearchParams(location.search).get('game'));
 if(selected>=1&&selected<=4&&Number.isInteger(selected))game=selected-1;
