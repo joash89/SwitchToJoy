@@ -269,17 +269,29 @@ function renderQueues(){
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
     const activeTickets=queues.flatMap((q,game)=>(q.called||[]).map(t=>({...t,game,gameName:q.name})));
+    const busyBooths=new Set(activeTickets.map(t=>Number(t.booth)).filter(Boolean));
+    const freeBooths=boothChoices.filter(b=>!busyBooths.has(b));
     document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>{
       const current=activeTickets.find(t=>Number(t.booth)===b);
       if(current){
         const playing=current.status==='in-game',actionAttrs=`data-game-index="${current.game}" data-number="${current.number}"`;
-        return `<div class="boothStation occupied ${playing?'playingNow':''}"><span class="boothChip busy">TV ${b} · ${playing?'In Game':'In use'}</span><div class="boothActiveGame"><img class="gameicon" src="./images/${gameImages[current.game]}?v=22" alt=""><div><strong>${current.number}</strong><span>${current.gameName}</span></div></div><div class="arrivalInfo"><span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span>${playing?'':`<span class="arrivalCountdown" data-called-at="${current.calledAt||''}"></span>`}</div><div class="boothActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
+        const moveOptions=freeBooths.map(target=>`<option value="${target}">TV ${target}</option>`).join('');
+        return `<div class="boothStation occupied ${playing?'playingNow':''}"><span class="boothChip busy">TV ${b} · ${playing?'In Game':'In use'}</span><div class="boothActiveGame"><img class="gameicon" src="./images/${gameImages[current.game]}?v=22" alt=""><div><strong>${current.number}</strong><span>${current.gameName}</span></div></div><div class="arrivalInfo"><span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span>${playing?'':`<span class="arrivalCountdown" data-called-at="${current.calledAt||''}"></span>`}</div>${!playing?`<div class="changeTVControls"><select data-move-for="${current.number}" ${!freeBooths.length?'disabled':''}><option value="">Change TV…</option>${moveOptions}</select><button type="button" class="changeTV" data-move-number="${current.number}" disabled>Change TV</button></div>`:''}<div class="boothActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
       }
       const waitingGames=queues.map((q,game)=>({q,game})).filter(x=>x.q.waiting>0);
       const selected=waitingGames.some(x=>x.game===selectedTVGames[b])?selectedTVGames[b]:waitingGames[0]?.game;
       return `<div class="boothStation"><span class="boothChip free">TV ${b} · Available</span><select data-tv-game="${b}" ${!waitingGames.length?'disabled':''}>${waitingGames.length?waitingGames.map(x=>`<option value="${x.game}" ${x.game===selected?'selected':''}>${x.q.name} · ${x.q.waiting} waiting</option>`).join(''):'<option>No waiting games</option>'}</select><button class="primary" data-call-tv="${b}" ${!waitingGames.length?'disabled':''}>Call next to TV ${b}</button></div>`;
     }).join('');
     document.querySelectorAll('[data-tv-game]').forEach(select=>select.onchange=()=>{selectedTVGames[select.dataset.tvGame]=Number(select.value)});
+    document.querySelectorAll('[data-move-for]').forEach(select=>select.onchange=()=>{const button=document.querySelector(`[data-move-number="${select.dataset.moveFor}"]`);if(button)button.disabled=!select.value});
+    document.querySelectorAll('[data-move-number]').forEach(button=>button.onclick=async()=>{
+      const number=button.dataset.moveNumber,select=document.querySelector(`[data-move-for="${number}"]`),booth=Number(select?.value);
+      if(!select||!booth)return;
+      if(!confirm(`Move ${number} to TV ${booth}?`))return;
+      button.disabled=true;
+      try{await post('/api/move',{number,booth});document.querySelector('#error').textContent=''}
+      catch(e){document.querySelector('#error').textContent=e.message;button.disabled=false}
+    });
     document.querySelectorAll('[data-call-tv]').forEach(button=>button.onclick=async()=>{
       const booth=Number(button.dataset.callTv),select=document.querySelector(`[data-tv-game="${booth}"]`);
       if(!select)return;

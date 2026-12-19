@@ -25,6 +25,7 @@ window.queueFetch=async function(path,options={}){
   if(url.pathname==='/api/queues')action='snapshot';
   else if(url.pathname==='/api/tickets')action='issue';
   else if(url.pathname==='/api/next')action='next';
+  else if(url.pathname==='/api/move')action='move';
   else if(url.pathname==='/api/resolve')action='resolve';
   else if(url.pathname==='/api/reset')action='reset';
   else if(url.pathname==='/api/gift/check')action='gift_check';
@@ -37,13 +38,15 @@ window.queueFetch=async function(path,options={}){
     body.number=url.pathname.split('/')[3];
     body.created=url.searchParams.get('created');
   }
-  const {data,error}=await supabase.rpc('switchtojoy_action',{p_action:action,p_payload:body});
+  const {data,error}=action==='move'
+    ?await supabase.rpc('switchtojoy_move_ticket',{p_number:body.number,p_booth:body.booth})
+    :await supabase.rpc('switchtojoy_action',{p_action:action,p_payload:body});
   if(error){
     console.error('Queue database request failed',error.message);
-    const detail=action==='reset'&&error.code?' ('+error.code+': '+error.message+')':'';
+    const detail=['reset','move'].includes(action)&&error.code?' ('+error.code+': '+error.message+')':'';
     return new Response(JSON.stringify({error:'Queue service unavailable. Please try again.'+detail}),{status:503});
   }
-  if(data.status>=200&&data.status<300&&['issue','next','resolve','reset','cancel','gift_redeem'].includes(action)){
+  if(data.status>=200&&data.status<300&&['issue','next','move','resolve','reset','cancel','gift_redeem'].includes(action)){
     refreshQueue();
     // Send a notification after the database confirms the change. Each device reads its own ticket.
     queueSignals.send({type:'broadcast',event:action==='gift_redeem'?'gift-changed':'queue-changed',payload:{}}).catch(()=>{});
@@ -86,4 +89,4 @@ window.queueStream=function(){
 };
 if(location.pathname.endsWith('/gift-spin.html')) await import('./gift-spin.js?v=11');
 else if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=6');
-else await import('./app.js?v=52');
+else await import('./app.js?v=53');
