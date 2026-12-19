@@ -217,11 +217,13 @@ begin
   elsif p_action='reset' then
     if p_payload->>'password' is distinct from '123456' then return jsonb_build_object('status',403,'body',jsonb_build_object('error','Incorrect reset password')); end if;
     perform id from public.switchtojoy_games order by id for update;
-    delete from public.switchtojoy_tickets;
+    -- Every game ticket belongs to one of these four configured games.
+    delete from public.switchtojoy_tickets where game_id between 1 and 4;
     -- Invalidate vouchers in place. Active totals and lookups exclude voided rows.
     -- This also keeps each code reserved permanently, preventing reuse.
     update public.switchtojoy_gifts set voided_at=clock_timestamp() where voided_at is null;
-    update public.switchtojoy_games set next_number=1,reset_at=clock_timestamp();
+    update public.switchtojoy_games set next_number=1,reset_at=clock_timestamp()
+      where id between 1 and 4;
     return jsonb_build_object('status',200,'body',jsonb_build_object('ok',true));
   elsif p_action in ('ticket','cancel') then
     if p_action='cancel' and coalesce(p_payload->>'number','') ~ '^G[1-4]-[0-9]+$' then
