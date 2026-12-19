@@ -81,6 +81,6 @@ window.queueStream=function(){
   setTimeout(refresh,0);
   return stream;
 };
-if(location.pathname.endsWith('/gift-spin.html')) await import('./gift-spin.js?v=9');
+if(location.pathname.endsWith('/gift-spin.html')) await import('./gift-spin.js?v=10');
 else if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=6');
 else await import('./app.js?v=42');

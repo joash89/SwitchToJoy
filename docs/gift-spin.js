@@ -141,7 +141,7 @@ async function displayResult(gift,animate=false){
   $('#assignedGift').textContent=name;
   $('#assignedGift').classList.add('revealed');
   $('#answer').textContent=name;
-  if(animate)await new Promise(resolve=>setTimeout(resolve,1800));
+  if(animate)await new Promise(resolve=>setTimeout(resolve,1000));
   if(!result.open)result.showModal();
 }
 async function loadAvailableGifts(){
