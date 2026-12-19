@@ -87,6 +87,7 @@ function visibleGifts(gifts){
   return gifts.filter(gift=>!gift.redeemedAt||cleared[gift.code]!==gift.redeemedAt);
 }
 function clearRedeemedVouchers(){
+  if(!confirm('Clear all redeemed gift vouchers from this device? Unused vouchers and redemption records will be kept.'))return;
   const history=savedGifts();
   const cleared=clearedGiftCodes();
   const all=[...Object.values(history).flat(),...(receipt?.gifts||[])];
