@@ -91,12 +91,22 @@ function showGiftQR(gift,source){
     });
     document.body.append(dialog);
   }
+  dialog.querySelector('h2').textContent='Gift voucher';
+  dialog.querySelector('p').textContent='Show this QR code at the gift counter.';
+  dialog.querySelector('img').hidden=false;
   dialog.querySelector('img').src=source;
   dialog.querySelector('img').alt='QR code for '+gift.code;
   dialog.querySelector('.giftQRCode').textContent=gift.code;
+  dialog.dataset.giftCode=gift.code;
   if(!dialog.open)dialog.showModal();
 }
 function giftList(element,gifts){
+  const dialog=document.querySelector('#giftQRDialog');
+  if(dialog?.open&&gifts.some(gift=>gift.code===dialog.dataset.giftCode&&gift.redeemedAt)){
+    dialog.querySelector('img').hidden=true;
+    dialog.querySelector('h2').textContent='Redeemed';
+    dialog.querySelector('p').textContent='This gift voucher has been redeemed.';
+  }
   const signature=JSON.stringify(gifts);
   if(element.dataset.gifts===signature)return;
   element.dataset.gifts=signature;
@@ -128,28 +138,45 @@ function giftList(element,gifts){
     element.append(row);
   }
 }
+let giftRefreshing=false,giftRefreshAgain=false;
 async function refreshSavedGiftStatus(){
-  const history=savedGifts();
-  for(const gifts of Object.values(history)){
-    for(const gift of gifts){
-      if(gift.redeemedAt)continue;
+  if(staff||document.hidden)return;
+  if(giftRefreshing){giftRefreshAgain=true;return}
+  giftRefreshing=true;
+  try{
+    const homeVisible=!document.querySelector('#savedGifts').hidden;
+    const currentGifts=receipt?.status==='completed'?receipt.gifts||[]:[];
+    const history=homeVisible?Object.values(savedGifts()).flat():[];
+    const pending=new Map([...history,...currentGifts].filter(gift=>!gift.redeemedAt).map(gift=>[gift.code,gift]));
+    // Only ask for unredeemed vouchers on a visible page.
+    for(const gift of pending.values()){
       try{
-        const r=await queueFetch('/api/gift/check',{method:'POST',body:JSON.stringify({code:gift.code})});
-        if(r.ok){
-          const latest=await r.json();
-          if(latest.redeemedAt){
-            const current=savedGifts();
-            for(const list of Object.values(current)){
-              const match=list.find(item=>item.code===gift.code);
-              if(match)match.redeemedAt=latest.redeemedAt;
-            }
-            localStorage.setItem('switchToJoyGifts',JSON.stringify(current));
-          }
+        const response=await queueFetch('/api/gift/check',{method:'POST',body:JSON.stringify({code:gift.code})});
+        if(!response.ok)continue;
+        const latest=await response.json();
+        if(!latest.redeemedAt)continue;
+        const current=savedGifts();
+        for(const list of Object.values(current)){
+          const match=list.find(item=>item.code===gift.code);
+          if(match)match.redeemedAt=latest.redeemedAt;
         }
+        localStorage.setItem('switchToJoyGifts',JSON.stringify(current));
+        const match=receipt?.gifts?.find(item=>item.code===gift.code);
+        if(match){
+          match.redeemedAt=latest.redeemedAt;
+          localStorage.setItem('switchToJoyTicket',JSON.stringify(receipt));
+        }
+        updateCountdown();
+        renderSavedGifts();
       }catch{}
     }
+  }finally{
+    giftRefreshing=false;
+    if(giftRefreshAgain){
+      giftRefreshAgain=false;
+      refreshSavedGiftStatus();
+    }
   }
-  renderSavedGifts();
 }
 function renderSavedGifts(){
   const panel=document.querySelector('#savedGifts');
@@ -303,7 +330,13 @@ async function refreshTicket(){
     }
     if(!response.ok)return;
     const ticket=await response.json();
-    if(sameTicket()){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); rememberGifts(ticket); updateCountdown()}
+    if(sameTicket()){
+      for(const gift of ticket.gifts||[]){
+        const previous=receipt.gifts?.find(item=>item.code===gift.code);
+        if(previous?.redeemedAt&&!gift.redeemedAt)gift.redeemedAt=previous.redeemedAt;
+      }
+      receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); rememberGifts(ticket); updateCountdown();
+    }
   }catch{}
   finally{
     ticketRefreshing=false;
@@ -315,6 +348,11 @@ async function refreshTicket(){
 }
 setInterval(updateCountdown,1000);
 window.addEventListener('queue-changed',refreshTicket);
+window.addEventListener('gift-changed',refreshSavedGiftStatus);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSavedGiftStatus()});
+setInterval(()=>{
+  if(!staff&&!document.hidden)refreshSavedGiftStatus();
+},5000+Math.floor(Math.random()*1000));
 // A focused ticket refresh is the backup when the realtime notification is delayed.
 setInterval(()=>{
   if(!document.hidden&&receipt&&['waiting','called'].includes(receipt.status))refreshTicket();

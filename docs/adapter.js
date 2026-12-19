@@ -6,7 +6,14 @@ const supabase=createClient(
 
 const queueSignals=supabase.channel('switchtojoy-refresh');
 let refreshQueue=()=>{};
-queueSignals.on('broadcast',{event:'queue-changed'},()=>refreshQueue()).subscribe();
+queueSignals
+  .on('broadcast',{event:'queue-changed'},()=>refreshQueue())
+  .on('broadcast',{event:'gift-changed'},()=>{
+    if(!document.hidden){
+      window.dispatchEvent(new Event('gift-changed'));
+      refreshQueue();
+    }
+  }).subscribe();
 
 window.queueFetch=async function(path,options={}){
   const url=new URL(path,location.href);
@@ -35,7 +42,7 @@ window.queueFetch=async function(path,options={}){
   if(data.status>=200&&data.status<300&&['issue','next','resolve','reset','cancel','gift_redeem'].includes(action)){
     refreshQueue();
     // Send a notification after the database confirms the change. Each device reads its own ticket.
-    queueSignals.send({type:'broadcast',event:'queue-changed',payload:{}}).catch(()=>{});
+    queueSignals.send({type:'broadcast',event:action==='gift_redeem'?'gift-changed':'queue-changed',payload:{}}).catch(()=>{});
   }
   return new Response(JSON.stringify(data.body),{status:data.status||200,headers:{'Content-Type':'application/json'}});
 };
@@ -74,4 +81,4 @@ window.queueStream=function(){
   return stream;
 };
 if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=3');
-else await import('./app.js?v=33');
+else await import('./app.js?v=34');
