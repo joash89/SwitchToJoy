@@ -10,6 +10,11 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
   while(state.queues.length<games.length)state.queues.push({name:games[state.queues.length],next:1,tickets:[]});
   state.queues.forEach((q,i)=>{q.name=games[i]});
   state.queues.forEach(q=>q.tickets.forEach(t=>{if(t.status==='called'&&!t.calledAt)t.calledAt=new Date(now()).toISOString()}));
+  const booths=[1,2,3];
+  const occupied=()=>new Set(state.queues.flatMap(q=>q.tickets.filter(t=>t.status==='called'&&booths.includes(t.booth)).map(t=>t.booth)));
+  for(const q of state.queues)for(const t of q.tickets){
+    if(t.status==='called'&&!booths.includes(t.booth))t.booth=booths.find(b=>!occupied().has(b))||null;
+  }
   const clients=new Set();
   function save(){if(dataFile){fs.writeFileSync(dataFile+'.tmp',JSON.stringify(state,null,2));fs.renameSync(dataFile+'.tmp',dataFile)}}
   function ticketView(ticket){
@@ -18,7 +23,7 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
     const ahead=ticket.status==='waiting'?q.tickets.filter((t,i)=>t.status==='called'||(t.status==='waiting'&&i<index)).length:0;
     return {...ticket,groupsAhead:ahead};
   }
-  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0),
+  function snapshot(){return state.queues.map(q=>({name:q.name,now:q.tickets.find(t=>t.status==='called')?.number||null,called:q.tickets.filter(t=>t.status==='called').map(t=>({number:t.number,booth:t.booth||null})),waiting:q.tickets.filter(t=>t.status==='waiting').length,earnedCoupons:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.total,0),completedPax:q.tickets.filter(t=>t.status==='completed').reduce((sum,t)=>sum+t.pax,0),
     issued:q.tickets.length,completed:q.tickets.filter(t=>t.status==='completed').length,
     noShows:q.tickets.filter(t=>t.status==='no-show'||t.status==='expired').length,
     canceled:q.tickets.filter(t=>t.status==='canceled').length}))}
@@ -70,8 +75,8 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         const q=state.queues[input.game];
         if(!Number.isInteger(input.game)||!q)return json(res,400,{error:'Choose a game'});
         if(url.pathname==='/api/resolve'){
-          const current=q.tickets.find(t=>t.status==='called');
-          if(!current||current.number!==input.number)return json(res,409,{error:'This ticket is no longer called'});
+          const current=q.tickets.find(t=>t.status==='called'&&t.number===input.number);
+          if(!current)return json(res,409,{error:'This ticket is no longer called'});
           if(!['completed','no-show'].includes(input.outcome))return json(res,400,{error:'Choose an outcome'});
           current.status=input.outcome;save();broadcast();return json(res,200,{ok:true});
         }
@@ -81,9 +86,17 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
           const ticket={number,pax:input.pax,total:input.pax*5,status:'waiting',created:new Date(now()).toISOString()};
           q.tickets.push(ticket);save();broadcast();return json(res,201,ticketView(ticket));
         }
-        const current=q.tickets.find(t=>t.status==='called');if(current)return json(res,409,{error:'Complete or mark the current ticket as no-show first'});
-        const next=q.tickets.find(t=>t.status==='waiting');if(next){next.status='called';next.calledAt=new Date(now()).toISOString()}
-        save();broadcast();return json(res,200,{now:next?.number||null});
+        let booth=input.booth;
+        if(booth===undefined){
+          if(q.tickets.some(t=>t.status==='called'))return json(res,409,{error:'Choose a booth to call another ticket'});
+          booth=booths.find(b=>!occupied().has(b));
+          if(!booth)return json(res,409,{error:'All booths are in use'});
+        }
+        if(!booths.includes(booth))return json(res,400,{error:'Choose Booth 1, 2 or 3'});
+        if(occupied().has(booth))return json(res,409,{error:'That booth is already in use'});
+        const next=q.tickets.find(t=>t.status==='waiting');
+        if(next){next.status='called';next.booth=booth;next.calledAt=new Date(now()).toISOString()}
+        save();broadcast();return json(res,200,{now:next?.number||null,booth:next?.booth||null});
       }
       if(req.method==='GET'&&['/images/mario-kart.png','/images/sports.png','/images/pico-park.png','/images/rabbids.png','/images/agape-logo.png'].includes(url.pathname)){
         res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public',url.pathname)));

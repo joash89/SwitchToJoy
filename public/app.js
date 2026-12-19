@@ -5,12 +5,13 @@ const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
 let alertAudio=null,alertsEnabled=false;
+const boothChoices=[1,2,3],selectedBooths={};
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="/images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
-  <div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Booths</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
   <section class="panel"><h2>Queue reset</h2><p>Clear all tickets and completed totals for every game. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
   <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear all queues and totals.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
@@ -57,9 +58,15 @@ function renderQueues(){
     const coupons=queues.reduce((sum,q)=>sum+q.earnedCoupons,0);
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
+    const used=new Set(queues.flatMap(q=>(q.called||[]).map(t=>t.booth).filter(Boolean)));
+    const free=boothChoices.filter(b=>!used.has(b));
+    document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>`<span class="boothChip ${used.has(b)?'busy':'free'}">Booth ${b} · ${used.has(b)?'In use':'Available'}</span>`).join('');
     document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><div class="number">${q.now||'—'}</div><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p>${q.now?`<div class="dialogActions"><button class="primary" data-resolve="completed" data-game-index="${i}" data-number="${q.now}">Complete</button><button class="cancel" data-resolve="no-show" data-game-index="${i}" data-number="${q.now}">No show</button></div>`:`<button class="primary" data-next="${i}" ${!q.waiting?'disabled':''}>Call next</button>`}</div></article>`;
+      const called=(q.called||[]).map(t=>`<div class="calledBooth"><div class="number">${t.number}</div><p class="boothLabel">${t.booth?'Booth '+t.booth:'Booth unassigned'}</p><div class="dialogActions"><button class="primary" data-resolve="completed" data-game-index="${i}" data-number="${t.number}">Complete</button><button class="cancel" data-resolve="no-show" data-game-index="${i}" data-number="${t.number}">No show</button></div></div>`).join('');
+      const selected=free.includes(selectedBooths[i])?selectedBooths[i]:free[0];
+      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="/images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails">${called}<p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><label class="boothSelect">Assign booth<select data-booth="${i}" ${!free.length?'disabled':''}>${free.length?free.map(b=>`<option value="${b}" ${b===selected?'selected':''}>Booth ${b}</option>`).join(''):'<option>All booths in use</option>'}</select></label><button class="primary" data-next="${i}" ${!q.waiting||!free.length?'disabled':''}>Call next</button></div></article>`;
     }).join('');
+    document.querySelectorAll('[data-booth]').forEach(select=>select.onchange=()=>{selectedBooths[select.dataset.booth]=Number(select.value)});
     document.querySelector('#report').innerHTML='<table><thead><tr><th>Game</th><th>Issued</th><th>Completed</th><th>Pax</th><th>Coupons</th><th>No show</th><th>Canceled</th></tr></thead><tbody>'+queues.map(q=>`<tr><td>${q.name}</td><td>${q.issued}</td><td>${q.completed}</td><td>${q.completedPax}</td><td>${q.earnedCoupons}</td><td>${q.noShows}</td><td>${q.canceled}</td></tr>`).join('')+'</tbody></table>';
     document.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
@@ -68,11 +75,11 @@ function renderQueues(){
     });
     document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
-      try{await post('/api/next',{game:Number(b.dataset.next)});document.querySelector('#error').textContent=''}
+      try{await post('/api/next',{game:Number(b.dataset.next),booth:Number(document.querySelectorAll('[data-booth]')[Number(b.dataset.next)].value)});document.querySelector('#error').textContent=''}
       catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
     });
   }else{
-    document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="/images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><strong>${q.now||'—'}</strong><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
+    document.querySelector('#cards').innerHTML=queues.map((q,i)=>`<article class="queue"><div class="queueheading"><img src="/images/${gameImages[i]}?v=22" alt=""><div class="eyebrow">${q.name}</div></div><div class="calledList">${q.called?.length?q.called.map(t=>`<div><strong>${t.number}</strong><span class="boothLabel">${t.booth?'Booth '+t.booth:'Booth unassigned'}</span></div>`).join(''):'<strong>—</strong>'}</div><div class="muted">Waiting ${q.waiting} tickets</div></article>`).join('');
   }
 }
 function exportReport(){
@@ -121,7 +128,7 @@ function showReceipt(){
   document.querySelector('.hero').hidden=true;
   document.querySelector('header').after(panel);
   panel.hidden=false;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="alertButton" class="cancel">Enable call alerts</button><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="number">${receipt.number}</div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="alertButton" class="cancel">Enable call alerts</button><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="/?home=1">Back to home</a></div></section>`;
   document.querySelector('#alertButton').onclick=enableAlerts;
   document.querySelector('#homeLink').onclick=()=>{
     if(!['waiting','called'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
@@ -160,6 +167,9 @@ function updateCountdown(){
   if(!status||!timer)return;
   const card=document.querySelector('.issued');
   card.dataset.state=receipt.status;
+  const booth=document.querySelector('#ticketBooth');
+  booth.hidden=receipt.status!=='called'||!receipt.booth;
+  booth.textContent=booth.hidden?'':'Proceed to Booth '+receipt.booth;
   const ahead=document.querySelector('#groupsAhead');
   ahead.textContent=receipt.status==='waiting'&&Number.isInteger(receipt.groupsAhead)?`Groups ahead: ${receipt.groupsAhead}`:'';
   ahead.hidden=!ahead.textContent;
