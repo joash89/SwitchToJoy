@@ -90,18 +90,21 @@ dialog{border:1px solid #e4b9c1;border-radius:18px;padding:24px;max-width:min(40
 .boothStatus{display:flex;gap:8px;flex-wrap:wrap}.boothChip,.boothLabel{display:inline-block;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:750}.boothChip.free,.boothLabel{background:#d6f7f2;color:#08776e}.boothChip.busy{background:#ffe4e7;color:#850e28}.boothSelect{font-size:14px}.boothSelect select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #e5bdc4;border-radius:10px;background:white;color:#68152a;font:inherit}.calledBooth{padding:10px 0;border-bottom:1px solid #efd1d5}.calledBooth .number{font-size:28px}.calledList>div{margin:8px 0}.issued #ticketBooth{font-size:24px;margin:10px 0}
 
 .giftRow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border:1px solid #e9c9ce;border-radius:12px;padding:12px;margin:8px 0;background:#fff}
+.giftRow.hasQR{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(12px,3vw,24px)}
+.giftDetails{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:10px}
+.giftDetails span{text-align:left;line-height:1.35}
 .giftRow strong{font-size:clamp(13px,3vw,21px);overflow-wrap:anywhere;letter-spacing:.035em}
 .giftRow span{font-size:.85rem;color:#73525b}
 .giftCounter input{width:100%;font:inherit;padding:14px;border:1px solid #dcb7bf;border-radius:10px;margin:8px 0;text-transform:uppercase}
 .giftCounter .primary{width:100%;margin-top:10px}
 .giftCounter #giftResult{font-weight:700;margin:16px 0;min-height:2em}
 
-.giftQR{width:150px;height:150px;object-fit:contain;flex-shrink:0;background:white}
+.giftQR{display:block;width:min(100%,220px);height:auto;aspect-ratio:1;object-fit:contain;flex-shrink:0;background:white}
 #scanner{margin-top:16px}
 #scanVideo{width:100%;max-height:420px;background:#222;border-radius:14px;object-fit:contain}
 #scanGift{margin-top:12px}
 
-.giftQRButton{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:0;background:white;cursor:zoom-in;flex-shrink:0}
+.giftQRButton{display:flex;width:100%;min-width:0;flex-direction:column;align-items:center;gap:4px;padding:4px;border:0;background:white;cursor:zoom-in;flex-shrink:0}
 .giftQRButton span{font-size:12px;color:#8b2037;font-weight:700}
 .giftQRButton:focus-visible{outline:3px solid #ad1736;outline-offset:3px}
 dialog.giftQRDialog{width:min(520px,94vw);max-width:94vw;max-height:94dvh;overflow:auto;text-align:center;padding:clamp(16px,5vw,28px);background:white}
@@ -137,3 +140,6 @@ dialog.giftReveal{text-align:center;width:min(480px,90vw);padding:32px 24px}
 .ticketNumberRow{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,18px);margin:12px 0}
 .ticketNumberRow .ticketGameIcon{display:block;width:clamp(62px,17vw,130px);aspect-ratio:4/3;object-fit:cover;border-radius:12px;flex-shrink:0}
 .issued .ticketNumberRow .number{font-size:clamp(34px,10vw,80px);line-height:1.1;margin:0;white-space:nowrap;min-width:0}
+
+.rulesConsent{margin:16px 0}.rulesConsent>a{display:inline-block;font-weight:750;margin-bottom:8px}.rulesConsent label{display:flex;align-items:flex-start;gap:9px;margin:4px 0;font-size:14px}.rulesConsent input{width:19px;height:19px;flex:0 0 19px;margin:2px 0 0;accent-color:#9c1432}
+.rules-page main{max-width:900px}.rules-page .panel{padding:clamp(18px,4vw,30px)}.rules-page .rulesHeading{margin-bottom:18px}.rules-page .rulesHeading h1{font-size:clamp(28px,6vw,40px);margin:0 0 4px}.rules-page .rulesHeading p{margin:0}.rules-page .playerRules{padding-left:27px;margin:10px 0 22px}.rules-page .playerRules li{padding:14px 16px;margin:10px 0;border:1px solid #e9c9ce;border-radius:14px;background:#fff}.rules-page .playerRules li strong{font-size:17px}.rules-page .playerRules li span{display:block;margin-top:4px;font-size:15px;line-height:1.5}.rules-page .rulesReturn{display:block;width:100%;padding:14px;text-align:center;text-decoration:none;border-radius:12px}

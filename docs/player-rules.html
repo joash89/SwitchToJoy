@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player Rules | Christmas Carnival</title>
+  <link rel="icon" type="image/png" href="./images/agape-logo.png">
+  <link rel="stylesheet" href="./style.css?v=42">
+</head>
+<body class="rules-page">
+  <main>
+    <header><div class="brand"><img class="brand-logo" src="./images/agape-logo.png" alt="Agape">Christmas Carnival</div></header>
+    <section class="panel">
+      <div class="rulesHeading"><div><h1>Player Rules</h1><p>Please read before playing.</p></div><div class="ruleLanguages" role="group" aria-label="Choose language"><button type="button" data-language="en" aria-pressed="true">English</button><button type="button" data-language="zh" aria-pressed="false">中文</button></div></div>
+      <ol class="playerRules" id="rulesEnglish">
+        <li><strong>Coupons</strong><span>The coupon cost shown on the ticket form is charged per player. Your group total depends on the number of players.</span></li>
+        <li><strong>Watch your phone</strong><span>Keep your phone nearby while you wait. Your ticket status updates when staff call your number.</span></li>
+        <li><strong>Proceed within 5 minutes</strong><span>When called, go to your assigned TV within 5 minutes. Late arrivals may be skipped.</span></li>
+        <li><strong>Wait for staff</strong><span>Start playing only when staff invite you. Please follow the game master's instructions.</span></li>
+        <li><strong>Game duration</strong><span>Each session lasts about 5 minutes. Stop when staff ask so the next group can play.</span></li>
+        <li><strong>Care for equipment</strong><span>Handle the console and controllers carefully. Tell staff right away if anything is not working.</span></li>
+        <li><strong>Gift vouchers</strong><span>After your game, each player receives one voucher. Each voucher can be redeemed once at the gift counter.</span></li>
+        <li><strong>Prize wheel</strong><span>Have your voucher verified at the counter before spinning. The pointer shows your result. “No Gift” means no prize.</span></li>
+        <li><strong>Prize availability</strong><span>Prizes are limited and available while stocks last. Chances change with the remaining inventory.</span></li>
+      </ol>
+      <ol class="playerRules" id="rulesChinese" hidden>
+        <li><strong>Coupons 费用</strong><span>每位玩家需支付取号页面显示的 coupons 数量；整组费用按人数计算。</span></li>
+        <li><strong>留意手机</strong><span>排队时请留意手机；工作人员叫到号码后，票号状态会更新。</span></li>
+        <li><strong>5 分钟内到场</strong><span>号码被叫到后，请在 5 分钟内前往指定 TV；迟到可能会被跳过。</span></li>
+        <li><strong>等候工作人员</strong><span>请等工作人员邀请后再开始游戏，并遵从 Game Master 的指示。</span></li>
+        <li><strong>游戏时间</strong><span>每局约 5 分钟。请在工作人员提醒时结束，让下一组玩家接着玩。</span></li>
+        <li><strong>爱惜设备</strong><span>请小心使用游戏主机和控制器；设备有问题请马上告诉工作人员。</span></li>
+        <li><strong>礼品券</strong><span>游戏结束后，每位玩家可获得一张礼品券；每张券只能在礼品柜台兑换一次。</span></li>
+        <li><strong>礼品轮盘</strong><span>请先到柜台验证礼品券，再由玩家转动轮盘。停止时箭头所指即为结果；“No Gift”代表没有礼物。</span></li>
+        <li><strong>礼品数量</strong><span>礼品数量有限，送完即止；中奖机会会随剩余库存变化。</span></li>
+      </ol>
+      <a class="primary rulesReturn" id="rulesReturn" href="./">Return to ticket page</a>
+    </section>
+  </main>
+  <script>
+    const english=document.querySelector('#rulesEnglish'),chinese=document.querySelector('#rulesChinese');
+    document.querySelectorAll('[data-language]').forEach(button=>button.addEventListener('click',()=>{
+      const isChinese=button.dataset.language==='zh';english.hidden=isChinese;chinese.hidden=!isChinese;
+      document.documentElement.lang=isChinese?'zh':'en';
+      document.querySelectorAll('[data-language]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      document.querySelector('.rulesHeading h1').textContent=isChinese?'玩家须知':'Player Rules';
+      document.querySelector('.rulesHeading p').textContent=isChinese?'开始游戏前请阅读。':'Please read before playing.';
+      document.querySelector('#rulesReturn').textContent=isChinese?'返回取号页面':'Return to ticket page';
+    }));
+    const returnTo=new URLSearchParams(location.search).get('return');
+    if(returnTo==='ticket')document.querySelector('#rulesReturn').href='./?rulesReturn=ticket#ticketForm';
+    else if(returnTo==='receipt')document.querySelector('#rulesReturn').href='./';
+  </script>
+</body>
+</html>

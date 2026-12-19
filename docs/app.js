@@ -4,7 +4,7 @@ const staff=location.pathname.endsWith('/staff.html');
 if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
-let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false,couponRate=5,rulesAccepted=false,ruleLang='en';
+let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false,couponRate=5,rulesAccepted=sessionStorage.getItem('switchToJoyRulesAccepted')==='true';
 const boothChoices=[1,2,3],selectedBooths={},selectedTVGames={};
 const rm=n=>n+' coupons';
 function shell(){
@@ -18,10 +18,11 @@ function shell(){
   <div class="foot"><a href="./">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
-  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div><button class="clearRedeemed" id="clearSavedRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><section class="panel playerRulesPanel" id="playerRulesPanel"><div class="rulesHeading"><div><h2>Player rules</h2><p>Read these before joining the queue.</p></div><div class="ruleLanguages" role="group" aria-label="Rules language"><button type="button" data-rule-lang="en" aria-pressed="true">English</button><button type="button" data-rule-lang="zh" aria-pressed="false">中文</button></div></div><ol id="playerRulesList" class="playerRules"></ol><label class="rulesAgreement"><input id="rulesAgree" type="checkbox"><span id="rulesAgreementText">I have read and agree to the rules above.</span></label></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p id="couponRateLabel">5 coupons per person</p>
+  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div><button class="clearRedeemed" id="clearSavedRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p id="couponRateLabel">5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
   <div class="field">Number of players (max 4)</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
   <p class="warning">⚠ Once your number is called, you have 5 minutes to proceed to the game.</p>
+  <div class="rulesConsent"><a href="./player-rules.html?return=ticket">Read player rules · 阅读游戏规则</a><label><input id="rulesAgree" type="checkbox"><span>I have read and agree to the rules. / 我已阅读并同意游戏规则。</span></label></div>
   <div class="total"><span>Total coupons</span><strong id="total"></strong></div>
   <button class="primary" id="take" disabled>Get ticket</button><div id="error" class="error" role="alert"></div></section><div id="receipt" hidden></div>
   `);
@@ -39,9 +40,8 @@ function shell(){
     };
   }
   if(!staff){
-    renderPlayerRules();
-    document.querySelectorAll('[data-rule-lang]').forEach(button=>button.onclick=()=>{ruleLang=button.dataset.ruleLang;renderPlayerRules()});
-    document.querySelector('#rulesAgree').onchange=event=>{rulesAccepted=event.target.checked;document.querySelector('#take').disabled=!rulesAccepted||busy};
+    document.querySelector('#rulesAgree').checked=rulesAccepted;
+    document.querySelector('#rulesAgree').onchange=event=>{rulesAccepted=event.target.checked;sessionStorage.setItem('switchToJoyRulesAccepted',String(rulesAccepted));document.querySelector('#take').disabled=!rulesAccepted||busy};
     document.querySelector('#minus').onclick=()=>{pax=Math.max(1,pax-1);renderForm()};
     document.querySelector('#plus').onclick=()=>{pax=Math.min(4,pax+1);renderForm()};
     document.querySelector('#take').onclick=take;
@@ -50,41 +50,6 @@ function shell(){
     renderSavedGifts();
     refreshSavedGiftStatus();
   }
-}
-const playerRules={
-  en:[
-    ['Coupons','The cost is {rate} coupons per player. The total depends on the number of players in your group.'],
-    ['Watch your phone','Keep your phone nearby while you wait. Your ticket status will update when a staff member calls your number.'],
-    ['Proceed within 5 minutes','When your number is called, go to your assigned TV within 5 minutes. Late arrivals may be skipped.'],
-    ['Wait for staff','Start playing only when your number is called. Please follow the game master\'s instructions.'],
-    ['Game duration','Each session lasts about 5 minutes. Please stop playing when a staff member asks so the next group can play.'],
-    ['Care for equipment','Please handle the console and controllers with care. Tell a staff member right away if anything is not working.'],
-    ['Gift vouchers','After your game, each player receives one gift voucher. Each voucher can be redeemed once at the gift counter.'],
-    ['Prize wheel','Verify your voucher at the counter before spinning. The pointer shows your result. “No Gift” means you do not receive a prize.'],
-    ['Prize availability','Your chances of receiving each prize depend on the remaining stock. Prizes are limited and available while stocks last.']
-  ],
-  zh:[
-    ['Coupons 费用','每位玩家参加需要 {rate} 张 coupons。总数按组内人数计算。'],
-    ['留意手机','排队时请留意手机；号码被叫到后，手机上的状态会更新。'],
-    ['5 分钟内到场','号码被叫到后，请在 5 分钟内前往指定 TV；迟到可能会被跳过。'],
-    ['等候工作人员叫号','请等工作人员叫号后再开始游戏，并遵从 Game Master 的指示。'],
-    ['游戏时间','每局约 5 分钟。请在工作人员提醒时结束，让下一组玩家接着玩。'],
-    ['爱惜设备','请小心使用游戏主机和控制器；设备有问题请马上告诉工作人员。'],
-    ['礼品券','游戏完成后，每位玩家可获得一张礼品券。每张券只能在礼品柜台兑换一次。'],
-    ['礼品轮盘','请先到柜台验证礼品券，再由玩家转动轮盘。轮盘停止时箭头指向的内容就是结果；“No Gift”代表本次没有礼物。'],
-    ['礼品数量','抽到各项礼品的机会会随剩余库存变化。礼品数量有限，送完即止。']
-  ]
-};
-function renderPlayerRules(){
-  const list=document.querySelector('#playerRulesList');
-  if(!list)return;
-  document.querySelectorAll('[data-rule-lang]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.ruleLang===ruleLang)));
-  const agreement=document.querySelector('#rulesAgreementText');
-  agreement.textContent=ruleLang==='zh'?'我已阅读并同意以上规则。':'I have read and agree to the rules above.';
-  list.replaceChildren(...playerRules[ruleLang].map(([title,copy],index)=>{
-    const item=document.createElement('li'),heading=document.createElement('strong'),body=document.createElement('span');
-    heading.textContent=title;body.textContent=copy.replace('{rate}',String(couponRate));item.append(heading,body);return item;
-  }));
 }
 function renderForm(){
   document.querySelector('#games').innerHTML=[0,1,2,3].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="./images/${gameImages[i]}?v=22" alt=""><span>${gameNames[i]}</span></button>`).join('');
@@ -198,6 +163,8 @@ function giftList(element,gifts){
   for(const gift of gifts){
     const row=document.createElement('div');
     row.className='giftRow';
+    const details=document.createElement('div');
+    details.className='giftDetails';
     const code=document.createElement('strong');
     code.textContent=gift.code;
     const label=document.createElement('span');
@@ -217,8 +184,10 @@ function giftList(element,gifts){
       enlarge.append(qr,hint);
       enlarge.onclick=()=>showGiftQR(gift,qr.src);
       row.append(enlarge);
+      row.classList.add('hasQR');
     }
-    row.append(code,label);
+    details.append(code,label);
+    row.append(details);
     element.append(row);
   }
 }
@@ -386,13 +355,7 @@ function showReceipt(){
   document.querySelector('header').after(panel);
   panel.hidden=false;
   document.querySelector('#savedGifts').hidden=true;
-  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="ticketNumberRow"><img class="ticketGameIcon" src="./images/${gameImages[Number(receipt.number[1])-1]}?v=22" alt=""><div class="number">${receipt.number}</div></div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><button id="viewRules" class="rulesLink" type="button">Read player rules</button><section id="ticketGifts" hidden><h2>Your gift vouchers</h2><p>One fixed gift per player. Show each code at the gift counter.</p><div id="ticketGiftList"></div><button class="clearRedeemed" id="clearTicketRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="./?home=1">Back to home</a></div></section>`;
-  document.querySelector('#viewRules').onclick=()=>{
-    const rules=document.querySelector('#playerRulesPanel');
-    rules.scrollIntoView({behavior:'smooth',block:'center'});
-    rules.classList.add('rulesHighlight');
-    setTimeout(()=>rules.classList.remove('rulesHighlight'),1600);
-  };
+  panel.innerHTML=`<section class="ticket issued"><div class="eyebrow">Ticket issued</div><div class="ticketNumberRow"><img class="ticketGameIcon" src="./images/${gameImages[Number(receipt.number[1])-1]}?v=22" alt=""><div class="number">${receipt.number}</div></div><p>${gameNames[Number(receipt.number[1])-1]} · ${receipt.pax} players · ${rm(receipt.total)}</p><div id="ticketBooth" class="boothLabel" hidden></div><div id="groupsAhead" class="ahead"></div><div id="ticketStatus" class="muted" aria-live="polite"></div><div id="countdown" class="countdown"></div><a class="rulesLink" href="./player-rules.html?return=receipt">Read player rules · 阅读游戏规则</a><section id="ticketGifts" hidden><h2>Your gift vouchers</h2><p>One fixed gift per player. Show each code at the gift counter.</p><div id="ticketGiftList"></div><button class="clearRedeemed" id="clearTicketRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><button id="cancelTicket" class="cancel">Cancel ticket</button><div id="cancelError" class="error" role="alert"></div><button id="newTicket" class="primary" hidden>Get a new ticket</button><div class="foot"><a id="homeLink" href="./?home=1">Back to home</a></div></section>`;
   document.querySelector('#clearTicketRedeemed').onclick=clearRedeemedVouchers;
   document.querySelector('#homeLink').onclick=()=>{
     if(!['waiting','called','in-game'].includes(receipt.status))localStorage.removeItem('switchToJoyTicket');
@@ -528,6 +491,7 @@ const selected=Number(new URLSearchParams(location.search).get('game'));
 if(selected>=1&&selected<=4&&Number.isInteger(selected))game=selected-1;
 shell();
 if(!staff){
+  if(new URLSearchParams(location.search).get('rulesReturn')==='ticket')setTimeout(()=>document.querySelector('#ticketForm')?.scrollIntoView({behavior:'smooth'}),120);
   try{
     const old=sessionStorage.getItem('switchToJoyTicket');
     if(old&&!localStorage.getItem('switchToJoyTicket'))localStorage.setItem('switchToJoyTicket',old);
@@ -570,5 +534,5 @@ function removeResetVouchers(snapshot){
   }
 }
 const stream=queueStream();
-stream.onmessage=e=>{queues=JSON.parse(e.data);const updatedRate=Number(queues[0]?.couponsPerPlayer);if(Number.isInteger(updatedRate)&&updatedRate!==couponRate){couponRate=updatedRate;if(!staff){renderForm();renderPlayerRules()}}removeResetVouchers(queues);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
+stream.onmessage=e=>{queues=JSON.parse(e.data);const updatedRate=Number(queues[0]?.couponsPerPlayer);if(Number.isInteger(updatedRate)&&updatedRate!==couponRate){couponRate=updatedRate;if(!staff)renderForm()}removeResetVouchers(queues);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
 stream.onerror=()=>{connected=false;const el=document.querySelector('#live');el.textContent='Reconnecting';el.className='live offline'};
