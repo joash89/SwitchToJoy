@@ -243,6 +243,17 @@ function renderSavedGifts(){
   panel.hidden=!gifts.length||!!receipt&&!document.querySelector('#receipt').hidden;
   giftList(document.querySelector('#savedGiftList'),gifts);
 }
+function updateStaffCountdown(){
+  if(!staff)return;
+  document.querySelectorAll('.arrivalCountdown').forEach(timer=>{
+    const calledAt=Date.parse(timer.dataset.calledAt);
+    if(!Number.isFinite(calledAt)){timer.textContent='';return}
+    const seconds=Math.max(0,Math.ceil((calledAt+300000-Date.now())/1000));
+    const time=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+    timer.classList.toggle('urgent',seconds<=60);
+    timer.textContent='Time remaining '+time;
+  });
+}
 function renderQueues(){
   if(staff){
     refreshGiftTotals();
@@ -256,11 +267,12 @@ function renderQueues(){
       const called=(q.called||[]).map(t=>{
         const playing=t.status==='in-game';
         const actionAttrs=`data-game-index="${i}" data-number="${t.number}"`;
-        return `<div class="calledBooth"><div class="calledNumberRow"><div class="number">${t.number}</div>${playing?'':`<button class="speakCall" type="button" data-speak-call="${t.number}" data-speak-booth="${t.booth||''}" aria-label="Play call for ${t.number}">🔊 Play call</button>`}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p> <span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
+        return `<div class="calledBooth"><div class="calledNumberRow"><div class="number">${t.number}</div>${playing?'':`<button class="speakCall" type="button" data-speak-call="${t.number}" data-speak-booth="${t.booth||''}" aria-label="Play call for ${t.number}">🔊 Play call</button>`}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p><div class="arrivalInfo"><span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span>${playing?'':`<span class="arrivalCountdown" data-called-at="${t.calledAt||''}"></span>`}</div><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
       }).join('');
       const selected=free.includes(selectedBooths[i])?selectedBooths[i]:free[0];
       return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="./images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails">${called}<p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><label class="boothSelect">Assign TV<select data-booth="${i}" ${!free.length?'disabled':''}>${free.length?free.map(b=>`<option value="${b}" ${b===selected?'selected':''}>TV ${b}</option>`).join(''):'<option>All TVs in use</option>'}</select></label><button class="primary" data-next="${i}" ${!q.waiting||!free.length?'disabled':''}>Call next</button></div></article>`;
     }).join('');
+    updateStaffCountdown();
     document.querySelectorAll('[data-booth]').forEach(select=>select.onchange=()=>{selectedBooths[select.dataset.booth]=Number(select.value)});
     document.querySelectorAll('[data-speak-call]').forEach(button=>button.onclick=()=>{
       if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
@@ -431,7 +443,7 @@ async function refreshTicket(){
     }
   }
 }
-setInterval(()=>{updateCountdown();if(!staff&&!document.hidden)renderSavedGifts()},1000);
+setInterval(()=>{updateCountdown();updateStaffCountdown();if(!staff&&!document.hidden)renderSavedGifts()},1000);
 window.addEventListener('gift-revealed',event=>{
   if(event.detail)revealedGiftTimes.add(event.detail);
   if(!staff){updateCountdown();renderSavedGifts()}

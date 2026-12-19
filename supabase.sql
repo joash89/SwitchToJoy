@@ -198,7 +198,7 @@ begin
       'issued',a.issued,'completed',a.completed,'noShows',a.no_shows,'canceled',a.canceled
     ) order by g.id) into response
     from public.switchtojoy_games g cross join lateral (
-      select coalesce(jsonb_agg(jsonb_build_object('number',t.number,'booth',t.booth,'status',t.status)
+      select coalesce(jsonb_agg(jsonb_build_object('number',t.number,'booth',t.booth,'status',t.status,'calledAt',t.called_at)
         order by t.sequence_number) filter(where t.status in ('called','in-game')),'[]'::jsonb) called,
         count(*) filter(where t.status='waiting') waiting,
         coalesce(sum(t.total) filter(where t.status='completed'),0) coupons,
