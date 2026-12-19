@@ -88,12 +88,12 @@ function createApp({dataFile=path.join(__dirname,'data.json'),now=Date.now}={}){
         }
         let booth=input.booth;
         if(booth===undefined){
-          if(q.tickets.some(t=>t.status==='called'))return json(res,409,{error:'Choose a booth to call another ticket'});
+          if(q.tickets.some(t=>t.status==='called'))return json(res,409,{error:'Choose a TV to call another ticket'});
           booth=booths.find(b=>!occupied().has(b));
-          if(!booth)return json(res,409,{error:'All booths are in use'});
+          if(!booth)return json(res,409,{error:'All TVs are in use'});
         }
-        if(!booths.includes(booth))return json(res,400,{error:'Choose Booth 1, 2 or 3'});
-        if(occupied().has(booth))return json(res,409,{error:'That booth is already in use'});
+        if(!booths.includes(booth))return json(res,400,{error:'Choose TV 1, 2 or 3'});
+        if(occupied().has(booth))return json(res,409,{error:'That TV is already in use'});
         const next=q.tickets.find(t=>t.status==='waiting');
         if(next){next.status='called';next.booth=booth;next.calledAt=new Date(now()).toISOString()}
         save();broadcast();return json(res,200,{now:next?.number||null,booth:next?.booth||null});
