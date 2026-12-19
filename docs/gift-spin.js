@@ -74,22 +74,38 @@ async function request(action){
   if(!response.ok)throw Error(data.error||'Unable to load gift voucher.');
   return data;
 }
-function displayResult(gift){
+async function alignRecordedGift(gift,animate=false){
+  let segment=wheelSegments.find(item=>item.name===gift.giftName);
+  if(!segment&&gift.giftName){
+    // An older or concurrently allocated gift may no longer be in the stock snapshot.
+    inventory=[{name:gift.giftName,stock:1}];
+    drawWheel();
+    segment=wheelSegments[0];
+  }
+  if(!segment){$('#resultPointer').hidden=true;return}
+  const target=-90-segment.center*180/Math.PI;
+  const destination=angle+((target-angle)%360+360)%360;
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const motion=canvas.animate([
+      {transform:'rotate('+angle+'deg)'},
+      {transform:'rotate('+destination+'deg)'}
+    ],{duration:650,easing:'cubic-bezier(.16,.69,.14,1)'});
+    try{await motion.finished}catch{}
+  }
+  angle=destination%360;
+  canvas.style.transform='rotate('+angle+'deg)';
+  $('#resultPointer').hidden=false;
+}
+async function displayResult(gift,animate=false){
   ready=false;
   spin.disabled=true;
   const name=gift.giftName||'Gift already redeemed';
-  // The pointer marks the recorded fixed gift after redemption, rather than selecting it.
-  const segment=wheelSegments.find(item=>item.name===gift.giftName);
-  if(segment){
-    angle=((-90-segment.center*180/Math.PI)%360+360)%360;
-    canvas.style.transform='rotate('+angle+'deg)';
-    $('#resultPointer').hidden=false;
-  }
+  $('#availableGifts').hidden=true;
+  await alignRecordedGift(gift,animate);
   status.textContent='Redeemed · gift recorded';
   $('#assignedGift').textContent=name;
   $('#assignedGift').hidden=false;
   $('#answer').textContent=name;
-  $('#availableGifts').hidden=true;
   if(!result.open)result.showModal();
 }
 async function loadAvailableGifts(){
@@ -119,7 +135,7 @@ async function verifyGift(){
   $('#voucherNumber').textContent=code;
   try{
     const gift=await request('check');
-    if(gift.redeemedAt){displayResult(gift);return}
+    if(gift.redeemedAt){await inventoryReady;await displayResult(gift);return}
     if(!gift.fixedAllocation)throw Error('The latest fixed gift SQL is required.');
     if(!gift.stockAvailable)throw Error('No gifts currently in stock.');
     await inventoryReady;
@@ -133,7 +149,6 @@ spin.onclick=async()=>{
   busy=true;
   spin.disabled=true;
   status.textContent='Spinning…';
-  $('#resultPointer').hidden=true;
   $('#back').hidden=true;
   try{
     try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}
@@ -153,11 +168,27 @@ spin.onclick=async()=>{
     await motion.finished;
     angle=end%360;
     canvas.style.transform='rotate('+angle+'deg)';
-    // Commit only once the animation has finished. The database allocates the next fixed gift.
+    // Keep moving while the database confirms the fixed allocation. The pointer's final position
+    // is aligned only to the recorded gift.
     status.textContent='Confirming your gift…';
-    const gift=await request('redeem');
+    let pendingMotion=null;
+    if(duration){
+      pendingMotion=canvas.animate([
+        {transform:'rotate('+angle+'deg)'},
+        {transform:'rotate('+(angle+360)+'deg)'}
+      ],{duration:1200,iterations:Infinity,easing:'linear'});
+    }
+    let gift;
+    try{gift=await request('redeem')}
+    finally{
+      if(pendingMotion){
+        angle=(angle+360*(pendingMotion.effect.getComputedTiming().progress||0))%360;
+        pendingMotion.cancel();
+        canvas.style.transform='rotate('+angle+'deg)';
+      }
+    }
+    await displayResult(gift,true);
     [659,784,1047].forEach((hz,i)=>playNote(hz,i*.15));
-    displayResult(gift);
   }catch(error){
     status.textContent=error.message;
     // If the network response was lost, recover the committed result before allowing another action.
