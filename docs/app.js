@@ -5,7 +5,7 @@ if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
 let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false,couponRate=5,rulesAccepted=sessionStorage.getItem('switchToJoyRulesAccepted')==='true';
-const boothChoices=[1,2,3],selectedBooths={},selectedTVGames={};
+const boothChoices=[1,2,3],selectedTVGames={};
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="./images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
@@ -269,11 +269,12 @@ function renderQueues(){
     const paxTotal=queues.reduce((sum,q)=>sum+q.completedPax,0);
     document.querySelector('#stafftotals').innerHTML=`<div class="queue"><div class="muted">Total coupons earned</div><strong>${coupons}</strong></div><div class="queue"><div class="muted">Total pax</div><strong>${paxTotal}</strong></div>`;
     const activeTickets=queues.flatMap((q,game)=>(q.called||[]).map(t=>({...t,game,gameName:q.name})));
-    const used=new Set(activeTickets.map(t=>Number(t.booth)).filter(Boolean));
-    const free=boothChoices.filter(b=>!used.has(b));
     document.querySelector('#boothStatus').innerHTML=boothChoices.map(b=>{
       const current=activeTickets.find(t=>Number(t.booth)===b);
-      if(current)return `<div class="boothStation"><span class="boothChip busy">TV ${b} · ${current.status==='in-game'?'In Game':'In use'}</span><strong>${current.number}</strong><span class="muted">${current.gameName}</span></div>`;
+      if(current){
+        const playing=current.status==='in-game',actionAttrs=`data-game-index="${current.game}" data-number="${current.number}"`;
+        return `<div class="boothStation occupied ${playing?'playingNow':''}"><span class="boothChip busy">TV ${b} · ${playing?'In Game':'In use'}</span><div class="boothActiveGame"><img class="gameicon" src="./images/${gameImages[current.game]}?v=22" alt=""><div><strong>${current.number}</strong><span>${current.gameName}</span></div></div><div class="arrivalInfo"><span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span>${playing?'':`<span class="arrivalCountdown" data-called-at="${current.calledAt||''}"></span>`}</div><div class="boothActions">${playing?'':`<button class="speakCall" type="button" data-speak-call="${current.number}" data-speak-booth="${b}" aria-label="Play call for ${current.number}">🔊 Play call</button><button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
+      }
       const waitingGames=queues.map((q,game)=>({q,game})).filter(x=>x.q.waiting>0);
       const selected=waitingGames.some(x=>x.game===selectedTVGames[b])?selectedTVGames[b]:waitingGames[0]?.game;
       return `<div class="boothStation"><span class="boothChip free">TV ${b} · Available</span><select data-tv-game="${b}" ${!waitingGames.length?'disabled':''}>${waitingGames.length?waitingGames.map(x=>`<option value="${x.game}" ${x.game===selected?'selected':''}>${x.q.name} · ${x.q.waiting} waiting</option>`).join(''):'<option>No waiting games</option>'}</select><button class="primary" data-call-tv="${b}" ${!waitingGames.length?'disabled':''}>Call next to TV ${b}</button></div>`;
@@ -286,17 +287,8 @@ function renderQueues(){
       try{await post('/api/next',{game:Number(select.value),booth});document.querySelector('#error').textContent=''}
       catch(e){document.querySelector('#error').textContent=e.message;button.disabled=false}
     });
-    document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>{
-      const called=(q.called||[]).map(t=>{
-        const playing=t.status==='in-game';
-        const actionAttrs=`data-game-index="${i}" data-number="${t.number}"`;
-        return `<div class="calledBooth"><div class="calledNumberRow"><div class="number">${t.number}</div>${playing?'':`<button class="speakCall" type="button" data-speak-call="${t.number}" data-speak-booth="${t.booth||''}" aria-label="Play call for ${t.number}">🔊 Play call</button>`}</div><p class="boothLabel">${t.booth?'TV '+t.booth:'TV unassigned'}</p><div class="arrivalInfo"><span class="gameStatus ${playing?'playing':'called'}">${playing?'In Game':'Waiting for arrival'}</span>${playing?'':`<span class="arrivalCountdown" data-called-at="${t.calledAt||''}"></span>`}</div><div class="dialogActions gameActions">${playing?'':`<button class="startGame" data-resolve="in-game" ${actionAttrs}>Start Game</button>`}<button class="primary" data-resolve="completed" ${actionAttrs}>Complete</button>${playing?'':`<button class="cancel" data-resolve="no-show" ${actionAttrs}>No show</button>`}</div></div>`;
-      }).join('');
-      const selected=free.includes(selectedBooths[i])?selectedBooths[i]:free[0];
-      return `<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="./images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails">${called}<p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p><label class="boothSelect">Assign TV<select data-booth="${i}" ${!free.length?'disabled':''}>${free.length?free.map(b=>`<option value="${b}" ${b===selected?'selected':''}>TV ${b}</option>`).join(''):'<option>All TVs in use</option>'}</select></label><button class="primary" data-next="${i}" ${!q.waiting||!free.length?'disabled':''}>Call next</button></div></article>`;
-    }).join('');
+    document.querySelector('#staffgrid').innerHTML=queues.map((q,i)=>`<article class="staffrow ${q.waiting>0?'has-waiting':'no-waiting'}"><div class="staffgame"><img class="gameicon" src="./images/${gameImages[i]}?v=22" alt=""><div><div class="eyebrow">${q.name}</div><div class="availability">${q.waiting>0?'● Ready to call':'No tickets waiting'}</div></div></div><div class="staffdetails"><p>Waiting ${q.waiting} tickets</p><p class="muted">Completed: ${q.completedPax} pax · ${q.earnedCoupons} coupons</p></div></article>`).join('');
     updateStaffCountdown();
-    document.querySelectorAll('[data-booth]').forEach(select=>select.onchange=()=>{selectedBooths[select.dataset.booth]=Number(select.value)});
     document.querySelectorAll('[data-speak-call]').forEach(button=>button.onclick=()=>{
       if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
         document.querySelector('#error').textContent='Voice calling is not supported by this browser.';
@@ -316,11 +308,6 @@ function renderQueues(){
     document.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=async()=>{
       b.disabled=true;
       try{await post('/api/resolve',{game:Number(b.dataset.gameIndex),number:b.dataset.number,outcome:b.dataset.resolve});document.querySelector('#error').textContent=''}
-      catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
-    });
-    document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
-      b.disabled=true;
-      try{await post('/api/next',{game:Number(b.dataset.next),booth:Number(document.querySelectorAll('[data-booth]')[Number(b.dataset.next)].value)});document.querySelector('#error').textContent=''}
       catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
     });
   }else{
