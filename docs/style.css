@@ -89,3 +89,11 @@ dialog{border:1px solid #e4b9c1;border-radius:18px;padding:24px;max-width:min(40
 #scanner{margin-top:16px}
 #scanVideo{width:100%;max-height:420px;background:#222;border-radius:14px;object-fit:contain}
 #scanGift{margin-top:12px}
+
+.giftQRButton{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:0;background:white;cursor:zoom-in;flex-shrink:0}
+.giftQRButton span{font-size:12px;color:#8b2037;font-weight:700}
+.giftQRButton:focus-visible{outline:3px solid #ad1736;outline-offset:3px}
+dialog.giftQRDialog{width:min(520px,94vw);max-width:94vw;max-height:94dvh;overflow:auto;text-align:center;padding:clamp(16px,5vw,28px);background:white}
+.giftQRLarge{display:block;width:min(100%,62dvh);height:auto;aspect-ratio:1;margin:0 auto 12px;object-fit:contain}
+.giftQRCode{display:block;overflow-wrap:anywhere;font-size:clamp(16px,5vw,25px);margin-bottom:8px}
+.giftQRDialog p{margin-bottom:16px}

@@ -75,6 +75,27 @@ function rememberGifts(ticket){
   localStorage.setItem('switchToJoyGifts',JSON.stringify(history));
   renderSavedGifts();
 }
+function showGiftQR(gift,source){
+  let dialog=document.querySelector('#giftQRDialog');
+  if(!dialog){
+    dialog=document.createElement('dialog');
+    dialog.id='giftQRDialog';
+    dialog.className='giftQRDialog';
+    dialog.setAttribute('aria-labelledby','giftQRTitle');
+    dialog.innerHTML='<h2 id="giftQRTitle">Gift voucher</h2><img class="giftQRLarge" alt=""><strong class="giftQRCode"></strong><p>Show this QR code at the gift counter.</p><button type="button" class="primary">Close</button>';
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.addEventListener('click',event=>{
+      if(event.target===dialog && (event.clientX<dialog.getBoundingClientRect().left ||
+        event.clientX>dialog.getBoundingClientRect().right || event.clientY<dialog.getBoundingClientRect().top ||
+        event.clientY>dialog.getBoundingClientRect().bottom))dialog.close();
+    });
+    document.body.append(dialog);
+  }
+  dialog.querySelector('img').src=source;
+  dialog.querySelector('img').alt='QR code for '+gift.code;
+  dialog.querySelector('.giftQRCode').textContent=gift.code;
+  if(!dialog.open)dialog.showModal();
+}
 function giftList(element,gifts){
   const signature=JSON.stringify(gifts);
   if(element.dataset.gifts===signature)return;
@@ -93,7 +114,15 @@ function giftList(element,gifts){
       qr.alt='Scan gift voucher '+gift.code;
       const url='https://joash89.github.io/SwitchToJoy/gift-counter.html?code='+gift.code;
       qr.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qrSvg(url));
-      row.append(qr);
+      const enlarge=document.createElement('button');
+      enlarge.type='button';
+      enlarge.className='giftQRButton';
+      enlarge.setAttribute('aria-label','Enlarge QR code for '+gift.code);
+      const hint=document.createElement('span');
+      hint.textContent='Tap to enlarge';
+      enlarge.append(qr,hint);
+      enlarge.onclick=()=>showGiftQR(gift,qr.src);
+      row.append(enlarge);
     }
     row.append(code,label);
     element.append(row);
