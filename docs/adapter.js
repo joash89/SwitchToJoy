@@ -47,9 +47,10 @@ window.queueStream=function(){
   }
   supabase.channel('switchtojoy-state')
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'switchtojoy_state'},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'switchtojoy_tickets'},refresh)
     .subscribe(status=>{if(status==='SUBSCRIBED')refresh();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')stream.onerror?.()});
   // Also refresh for timer expiry and after a browser resumes from sleep.
-  setInterval(refresh,5000);
+  setInterval(()=>{if(!document.hidden)refresh()},12000+Math.floor(Math.random()*3000));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
   setTimeout(refresh,0);
   return stream;
