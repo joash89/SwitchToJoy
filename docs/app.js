@@ -66,10 +66,10 @@ async function refreshGiftTotals(){
     ].map(([label,value])=>`<div class="queue"><div class="muted">${label}</div><strong>${Number(value)}</strong></div>`).join('');
     const inventory=document.querySelector('#giftInventory');
     if(Array.isArray(d.inventory)){
-      const heading=document.createElement('h3');heading.textContent='Fixed gift stock';
+      const heading=document.createElement('h3');heading.textContent='Prize inventory';
       const rows=d.inventory.map(item=>{
         const row=document.createElement('p');
-        row.textContent=item.name+' · '+item.stock+' remaining · Order '+item.priority+(item.enabled?'':' · Disabled');
+        row.textContent=item.name+' · '+item.stock+' remaining'+(item.enabled?'':' · Disabled');
         return row;
       });
       inventory.replaceChildren(heading,...rows);
