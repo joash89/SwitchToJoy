@@ -66,6 +66,12 @@ where not exists(select 1 from public.switchtojoy_gift_items);
 alter table public.switchtojoy_gifts add column if not exists gift_item_id bigint
   references public.switchtojoy_gift_items(id);
 alter table public.switchtojoy_gifts add column if not exists gift_name text;
+alter table public.switchtojoy_gifts add column if not exists voided_at timestamptz;
+
+-- Preserve only retired codes from the previous migration so they cannot be issued again.
+insert into public.switchtojoy_gifts(code,ticket_number,ticket_created,player_number,voided_at)
+select code,'RESET',code,1,now() from public.switchtojoy_retired_gift_codes
+on conflict(code) do nothing;
 
 -- Seed and import only on the first migration. Running again never restores old tickets.
 do $$
@@ -122,8 +128,7 @@ begin
       end if;
       candidate := public.switchtojoy_random_gift_code();
       insert into public.switchtojoy_gifts(code,ticket_number,ticket_created,player_number)
-        select candidate,p_number,p_created,player
-        where not exists(select 1 from public.switchtojoy_retired_gift_codes r where r.code=candidate)
+        values(candidate,p_number,p_created,player)
         on conflict do nothing;
       if found then exit; end if;
       attempts := attempts+1;
@@ -146,7 +151,7 @@ returns jsonb language sql stable as $$
       else 0 end,
     'gifts',(select coalesce(jsonb_agg(jsonb_build_object('code',g.code,'player',g.player_number,
       'redeemedAt',g.redeemed_at,'giftName',g.gift_name) order by g.player_number),'[]'::jsonb)
-      from public.switchtojoy_gifts g where g.ticket_number=t.number and g.ticket_created=t.created));
+      from public.switchtojoy_gifts g where g.ticket_number=t.number and g.ticket_created=t.created and g.voided_at is null));
 $$;
 
 create or replace function public.switchtojoy_action(p_action text,p_payload jsonb default '{}'::jsonb)
@@ -190,11 +195,11 @@ begin
       'available',count(*)-count(redeemed_at),
       'inventory',(select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',i.name,'priority',i.priority,
         'stock',i.stock,'enabled',i.enabled) order by i.priority,i.id),'[]'::jsonb)
-        from public.switchtojoy_gift_items i)) into response from public.switchtojoy_gifts;
+        from public.switchtojoy_gift_items i)) into response from public.switchtojoy_gifts where voided_at is null;
     return jsonb_build_object('status',200,'body',response);
   elsif p_action in ('gift_check','gift_redeem') then
     select * into gift from public.switchtojoy_gifts
-      where code=upper(trim(p_payload->>'code')) for update;
+      where code=upper(trim(p_payload->>'code')) and voided_at is null for update;
     if not found then return jsonb_build_object('status',404,'body',jsonb_build_object('error','Gift voucher not found')); end if;
     if p_action='gift_redeem' then
       if gift.redeemed_at is not null then return jsonb_build_object('status',409,'body',jsonb_build_object('error','This voucher has already been redeemed')); end if;
@@ -213,8 +218,9 @@ begin
     if p_payload->>'password' is distinct from '123456' then return jsonb_build_object('status',403,'body',jsonb_build_object('error','Incorrect reset password')); end if;
     perform id from public.switchtojoy_games order by id for update;
     delete from public.switchtojoy_tickets;
-    insert into public.switchtojoy_retired_gift_codes(code) select code from public.switchtojoy_gifts on conflict do nothing;
-    delete from public.switchtojoy_gifts;
+    -- Invalidate vouchers in place. Active totals and lookups exclude voided rows.
+    -- This also keeps each code reserved permanently, preventing reuse.
+    update public.switchtojoy_gifts set voided_at=clock_timestamp() where voided_at is null;
     update public.switchtojoy_games set next_number=1,reset_at=clock_timestamp();
     return jsonb_build_object('status',200,'body',jsonb_build_object('ok',true));
   elsif p_action in ('ticket','cancel') then

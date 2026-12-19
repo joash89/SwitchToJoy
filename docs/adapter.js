@@ -37,7 +37,8 @@ window.queueFetch=async function(path,options={}){
   const {data,error}=await supabase.rpc('switchtojoy_action',{p_action:action,p_payload:body});
   if(error){
     console.error('Queue database request failed',error.message);
-    return new Response(JSON.stringify({error:'Queue service unavailable. Please try again.'}),{status:503});
+    const detail=action==='reset'&&error.code?' ('+error.code+': '+error.message+')':'';
+    return new Response(JSON.stringify({error:'Queue service unavailable. Please try again.'+detail}),{status:503});
   }
   if(data.status>=200&&data.status<300&&['issue','next','resolve','reset','cancel','gift_redeem'].includes(action)){
     refreshQueue();
@@ -81,4 +82,4 @@ window.queueStream=function(){
   return stream;
 };
 if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=4');
-else await import('./app.js?v=37');
+else await import('./app.js?v=38');
