@@ -24,6 +24,11 @@ textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-ra
 #spin:disabled{opacity:.65}
 #assignedGift{font-size:18px;font-weight:900;margin:0;overflow-wrap:anywhere}
 #back{color:#14594f;font-weight:750}
+#availableGifts{max-width:650px;padding:0 16px}
+#availableGifts h3{font-size:16px;margin:0 0 6px}
+#giftNames{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;list-style:none;padding:0;margin:0}
+#giftNames li{background:#fffdf0;border:1px solid #e9cc8b;border-radius:18px;padding:6px 12px;font-weight:750;font-size:14px}
+#availableGifts p{font-size:12px;margin:5px 0 0}
 </style>
 <div id="snow"></div>
 <svg class="scene" viewBox="0 0 1400 460" xmlns="http://www.w3.org/2000/svg">
@@ -54,7 +59,8 @@ textarea{width:100%;font:inherit;padding:12px;border:2px solid #93cbbb;border-ra
 <svg class="pin" viewBox="0 0 60 76"><path d="M6 32A25 25 0 1 1 54 32L30 71Z" fill="#ffbb39" stroke="#fff6dc" stroke-width="5"/><circle cx="30" cy="25" r="11" fill="#e53d51"/></svg>
 <button id="spin" disabled>SPIN</button></div>
 <p id="assignedGift" hidden></p>
+<section id="availableGifts" hidden><h3>Available gifts</h3><ul id="giftNames"></ul><p>Gifts are allocated in the configured order.</p></section>
 <a id="back" href="./gift-counter.html">Return to gift counter</a>
 </main>
 <dialog id="result" aria-labelledby="resultTitle"><h3 id="resultTitle">🎄 Your gift 🎄</h3><p id="answer"></p><button id="done">Next player</button></dialog>
-<script type="module" src="./adapter.js?v=13"></script></html>
+<script type="module" src="./adapter.js?v=14"></script></html>
