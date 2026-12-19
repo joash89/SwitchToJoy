@@ -46,7 +46,8 @@ html,body,button,a,input{touch-action:manipulation}
 .staff-page .boothStation.playingNow .boothActions{grid-template-columns:minmax(0,1fr)}
 .staff-page .changeTVControls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
 .staff-page .changeTVControls select{min-width:0;padding:9px 8px;border:1px solid #e5bdc4;border-radius:10px;background:#fff;color:#68152a;font:inherit}
-.staff-page .changeTVControls button{padding:9px 10px;white-space:nowrap}
+.staff-page .changeTVControls button{padding:9px 10px;white-space:nowrap;background:#087d74;color:#fff;border:0;font-weight:800}
+.staff-page .changeTVControls button:not(:disabled):hover{background:#06655f}
 .staff-page .changeTVControls button:disabled{opacity:.5;cursor:default}
 .staff-page .staffgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .staff-page .staffrow{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:20px;min-width:0}
