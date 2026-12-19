@@ -13,6 +13,9 @@ window.queueFetch=async function(path,options={}){
   else if(url.pathname==='/api/next')action='next';
   else if(url.pathname==='/api/resolve')action='resolve';
   else if(url.pathname==='/api/reset')action='reset';
+  else if(url.pathname==='/api/gift/check')action='gift_check';
+  else if(url.pathname==='/api/gift/redeem')action='gift_redeem';
+  else if(url.pathname==='/api/gift/summary')action='gift_summary';
   else if(/^\/api\/tickets\/G[1-4]-\d+\/cancel$/.test(url.pathname))action='cancel';
   else if(/^\/api\/tickets\/G[1-4]-\d+$/.test(url.pathname))action='ticket';
   else return new Response(JSON.stringify({error:'Unknown request'}),{status:404});
@@ -51,4 +54,5 @@ window.queueStream=function(){
   setTimeout(refresh,0);
   return stream;
 };
-await import('./app.js?v=28');
+if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=1');
+else await import('./app.js?v=29');

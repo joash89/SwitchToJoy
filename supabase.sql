@@ -17,6 +17,33 @@ $$;
 insert into public.switchtojoy_state(id, state)
 values (1, public.switchtojoy_empty()) on conflict (id) do nothing;
 
+-- Fixed gift vouchers are retained when the game queues are reset.
+create table if not exists public.switchtojoy_gifts (
+  code text primary key default ('GIFT-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12))),
+  ticket_number text not null,
+  ticket_created text not null,
+  player_number int not null,
+  issued_at timestamptz not null default now(),
+  redeemed_at timestamptz,
+  unique (ticket_number, ticket_created, player_number)
+);
+
+create or replace function public.switchtojoy_issue_gifts(t jsonb)
+returns void language sql as $$
+  insert into public.switchtojoy_gifts(ticket_number,ticket_created,player_number)
+  select t->>'number', t->>'created', player
+  from generate_series(1, (t->>'pax')::int) player
+  where t->>'status'='completed'
+  on conflict (ticket_number,ticket_created,player_number) do nothing;
+$$;
+
+-- Include previously completed tickets when upgrading the existing database.
+select public.switchtojoy_issue_gifts(t)
+from public.switchtojoy_state s,
+lateral jsonb_array_elements(s.state->'queues') q,
+lateral jsonb_array_elements(q->'tickets') t
+where t->>'status'='completed';
+
 create or replace function public.switchtojoy_snapshot(s jsonb)
 returns jsonb language plpgsql as $$
 declare q jsonb; result jsonb := '[]'; called jsonb;
@@ -52,7 +79,10 @@ begin
         select ord from jsonb_array_elements(q->'tickets') with ordinality b(value,ord)
         where value->>'number'=t->>'number' limit 1));
   end if;
-  return t || jsonb_build_object('groupsAhead',ahead);
+  return t || jsonb_build_object('groupsAhead',ahead,'gifts',
+    (select coalesce(jsonb_agg(jsonb_build_object('code',g.code,'player',g.player_number,
+      'redeemedAt',g.redeemed_at) order by g.player_number),'[]'::jsonb)
+     from public.switchtojoy_gifts g where g.ticket_number=t->>'number' and g.ticket_created=t->>'created'));
 end $$;
 
 create or replace function public.switchtojoy_action(p_action text, p_payload jsonb default '{}'::jsonb)
@@ -61,6 +91,7 @@ declare
   s jsonb; original_state jsonb; q jsonb; t jsonb; item jsonb; result jsonb;
   gi int; ti int; n int; pax int; booth int; number text; stamp text;
   r record; v record; found_ticket boolean := false;
+  gift public.switchtojoy_gifts%rowtype;
 begin
   -- Serialize changes so simultaneous ticket requests get distinct numbers.
   select state into s from public.switchtojoy_state where id=1 for update;
@@ -77,6 +108,28 @@ begin
   end loop;
   if s is distinct from original_state then
     update public.switchtojoy_state set state=s where id=1;
+  end if;
+  if p_action='gift_summary' then
+    return jsonb_build_object('status',200,'body',(
+      select jsonb_build_object('issued',count(*),'redeemed',count(redeemed_at),
+        'available',count(*)-count(redeemed_at)) from public.switchtojoy_gifts));
+  end if;
+  if p_action in ('gift_check','gift_redeem') then
+    select * into gift from public.switchtojoy_gifts
+      where code=upper(trim(p_payload->>'code')) for update;
+    if not found then
+      return jsonb_build_object('status',404,'body',jsonb_build_object('error','Gift voucher not found'));
+    end if;
+    if p_action='gift_redeem' then
+      if gift.redeemed_at is not null then
+        return jsonb_build_object('status',409,'body',jsonb_build_object('error','This voucher has already been redeemed'));
+      end if;
+      update public.switchtojoy_gifts set redeemed_at=clock_timestamp()
+        where code=gift.code returning * into gift;
+    end if;
+    return jsonb_build_object('status',200,'body',jsonb_build_object(
+      'code',gift.code,'ticket',gift.ticket_number,'player',gift.player_number,
+      'redeemedAt',gift.redeemed_at));
   end if;
   if p_action='snapshot' then
     return jsonb_build_object('status',200,'body',public.switchtojoy_snapshot(s));
@@ -153,6 +206,7 @@ begin
     for v in select value, ordinality from jsonb_array_elements(q->'tickets') with ordinality loop
       if v.value->>'number'=p_payload->>'number' and v.value->>'status'='called' then
         t := jsonb_set(v.value,'{status}',to_jsonb(p_payload->>'outcome'));
+        if t->>'status'='completed' then perform public.switchtojoy_issue_gifts(t); end if;
         s := jsonb_set(s,array['queues',gi::text,'tickets',(v.ordinality-1)::text],t);
         update public.switchtojoy_state set state=s where id=1;
         return jsonb_build_object('status',200,'body',jsonb_build_object('ok',true));
