@@ -80,7 +80,7 @@ function voucherCode(value){
     if(url.origin!=='https://joash89.github.io'||url.pathname!=='/SwitchToJoy/gift-counter.html')return null;
     code=(url.searchParams.get('code')||'').toUpperCase();
   }catch{}
-  return /^GIFT-(?:[0-9]{5}|[A-F0-9]{12})$/.test(code)?code:null;
+  return /^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(code)?code:null;
 }
 function stopScanner(){
   scanSession++;

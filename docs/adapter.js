@@ -55,5 +55,5 @@ window.queueStream=function(){
   setTimeout(refresh,0);
   return stream;
 };
-if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=2');
-else await import('./app.js?v=30');
+if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=3');
+else await import('./app.js?v=31');

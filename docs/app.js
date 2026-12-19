@@ -87,7 +87,7 @@ function giftList(element,gifts){
     code.textContent=gift.code;
     const label=document.createElement('span');
     label.textContent=gift.redeemedAt?'Redeemed':'Show at gift counter';
-    if(!gift.redeemedAt && /^GIFT-(?:[0-9]{5}|[A-F0-9]{12})$/.test(gift.code)){
+    if(!gift.redeemedAt && /^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(gift.code)){
       const qr=document.createElement('img');
       qr.className='giftQR';
       qr.alt='Scan gift voucher '+gift.code;

@@ -67,9 +67,23 @@ begin
   end if;
 end $$;
 
--- New gift vouchers use five random digits. Existing vouchers remain valid.
-alter table public.switchtojoy_gifts alter column code set default
-  ('GIFT-' || lpad(floor(random()*100000)::int::text,5,'0'));
+-- New vouchers use five random letters and digits. Existing vouchers remain valid.
+-- O, I, 0 and 1 are excluded to make manual entry easier.
+create or replace function public.switchtojoy_random_gift_code()
+returns text language plpgsql volatile as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  code_suffix text;
+begin
+  loop
+    select string_agg(substr(alphabet,1+floor(random()*length(alphabet))::int,1),'' order by position)
+      into code_suffix from generate_series(1,5) as positions(position);
+    if code_suffix ~ '[A-Z]' and code_suffix ~ '[0-9]' then
+      return 'GIFT-' || code_suffix;
+    end if;
+  end loop;
+end $$;
+alter table public.switchtojoy_gifts alter column code set default public.switchtojoy_random_gift_code();
 
 create or replace function public.switchtojoy_issue_player_gifts(
   p_number text, p_created text, p_pax integer)
