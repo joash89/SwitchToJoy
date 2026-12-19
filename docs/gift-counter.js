@@ -21,6 +21,7 @@ async function request(action,code){
   return data;
 }
 input.addEventListener('input',()=>{
+  input.value=input.value.trim().toUpperCase().replace(/^GIFT-/,'');
   verified=null;
   verifiedFixed=false;
   redeem.hidden=true;
@@ -37,7 +38,9 @@ form.onsubmit=async event=>{
   input.disabled=true;
   result.textContent='Checking voucher…';
   try{
-    const gift=await request('check',input.value.trim().toUpperCase());
+    const code=voucherCode(input.value);
+    if(!code)throw Error('Enter the 5-character voucher code (or scan its QR code).');
+    const gift=await request('check',code);
     if(gift.redeemedAt){
       result.textContent='Already redeemed.'+(gift.giftName?' Gift: '+gift.giftName:'');
       next.hidden=false;
@@ -101,6 +104,7 @@ function voucherCode(value){
     if(url.origin!=='https://joash89.github.io'||url.pathname!=='/SwitchToJoy/gift-counter.html')return null;
     code=(url.searchParams.get('code')||'').toUpperCase();
   }catch{}
+  if(!code.startsWith('GIFT-'))code='GIFT-'+code;
   return /^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(code)?code:null;
 }
 function stopScanner(){
@@ -113,7 +117,7 @@ function stopScanner(){
   scanButton.disabled=false;
 }
 function acceptCode(code){
-  input.value=code;
+  input.value=code.replace(/^GIFT-/,'');
   input.dispatchEvent(new Event('input'));
   form.requestSubmit();
 }

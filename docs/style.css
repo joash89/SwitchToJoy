@@ -105,3 +105,8 @@ dialog.giftReveal{text-align:center;width:min(480px,90vw);padding:32px 24px}
 @media(prefers-reduced-motion:reduce){.giftRevealIcon{animation:none}}
 
 .clearRedeemed{display:block;margin:14px auto 0;font-size:14px;border-color:#dcb7bf;background:white;color:#8b2037}
+
+.giftCodeField{display:flex;align-items:center;border:1px solid #dcb7bf;border-radius:12px;background:white;margin:8px 0;overflow:hidden}
+.giftCodeField:focus-within{outline:2px solid #ad1736;outline-offset:1px}
+.giftCodeField span{font-size:clamp(18px,4vw,24px);font-weight:800;padding-left:14px;color:#68152a;white-space:nowrap}
+.giftCounter .giftCodeField input{border:0;margin:0;padding:14px 14px 14px 4px;outline:0;background:transparent;font-size:clamp(18px,4vw,24px);font-weight:750;letter-spacing:.07em;min-width:0}
