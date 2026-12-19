@@ -4,6 +4,13 @@ const verify=document.querySelector('#verifyGift');
 const redeem=document.querySelector('#redeemGift');
 const next=document.querySelector('#nextGift');
 const result=document.querySelector('#giftResult');
+const reveal=document.querySelector('#giftReveal');
+document.querySelector('#closeReveal').onclick=()=>reveal.close();
+function showGift(name){
+  if(!name)return;
+  document.querySelector('#giftRevealName').textContent=name;
+  reveal.showModal();
+}
 let verified=null;
 async function request(action,code){
   const response=await queueFetch('/api/gift/'+action,{
@@ -30,11 +37,17 @@ form.onsubmit=async event=>{
   try{
     const gift=await request('check',input.value.trim().toUpperCase());
     if(gift.redeemedAt){
-      result.textContent='Already redeemed.';
+      result.textContent='Already redeemed.'+(gift.giftName?' Gift: '+gift.giftName:'');
       next.hidden=false;
     }else{
+      if(gift.fixedAllocation&&!gift.stockAvailable){
+        result.textContent='Valid voucher. No fixed gifts are currently in stock.';
+        return;
+      }
       verified=gift.code;
-      result.textContent='Valid voucher — '+gift.ticket+' · Player '+gift.player;
+      result.textContent='Valid voucher — '+gift.ticket+' · Player '+gift.player+
+        (gift.fixedAllocation?' · Next gift is allocated in the configured order.':' · Install the latest SQL to record the gift name.');
+      redeem.textContent=gift.fixedAllocation?'Confirm & reveal gift':'Confirm gift handed out';
       redeem.hidden=false;
     }
   }catch(error){result.textContent=error.message}
@@ -46,8 +59,9 @@ redeem.onclick=async()=>{
   verify.disabled=true;
   input.disabled=true;
   try{
-    await request('redeem',verified);
-    result.textContent='Redeemed successfully. Gift recorded.';
+    const gift=await request('redeem',verified);
+    result.textContent='Redeemed successfully.'+(gift.giftName?' Gift: '+gift.giftName:' Gift voucher recorded.');
+    showGift(gift.giftName);
     verified=null;
     redeem.hidden=true;
     next.hidden=false;

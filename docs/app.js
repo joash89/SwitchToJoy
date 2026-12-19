@@ -11,7 +11,7 @@ function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="./images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
-  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><p><a href="./gift-counter.html">Open gift counter</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
   <section class="panel"><h2>Queue reset</h2><p>Clear all tickets and completed totals for every game. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
   <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear all queues and totals.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
@@ -63,6 +63,16 @@ async function refreshGiftTotals(){
     document.querySelector('#giftTotals').innerHTML=[
       ['Issued',d.issued],['Redeemed',d.redeemed],['Available',d.available]
     ].map(([label,value])=>`<div class="queue"><div class="muted">${label}</div><strong>${Number(value)}</strong></div>`).join('');
+    const inventory=document.querySelector('#giftInventory');
+    if(Array.isArray(d.inventory)){
+      const heading=document.createElement('h3');heading.textContent='Fixed gift stock';
+      const rows=d.inventory.map(item=>{
+        const row=document.createElement('p');
+        row.textContent=item.name+' · '+item.stock+' remaining · Order '+item.priority+(item.enabled?'':' · Disabled');
+        return row;
+      });
+      inventory.replaceChildren(heading,...rows);
+    }
   }catch{}
 }
 function savedGifts(){
@@ -117,7 +127,7 @@ function giftList(element,gifts){
     const code=document.createElement('strong');
     code.textContent=gift.code;
     const label=document.createElement('span');
-    label.textContent=gift.redeemedAt?'Redeemed':'Show at gift counter';
+    label.textContent=gift.redeemedAt?('Redeemed'+(gift.giftName?' · '+gift.giftName:'')):'Show at gift counter';
     if(!gift.redeemedAt && /^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(gift.code)){
       const qr=document.createElement('img');
       qr.className='giftQR';
@@ -158,12 +168,13 @@ async function refreshSavedGiftStatus(){
         const current=savedGifts();
         for(const list of Object.values(current)){
           const match=list.find(item=>item.code===gift.code);
-          if(match)match.redeemedAt=latest.redeemedAt;
+          if(match){match.redeemedAt=latest.redeemedAt;match.giftName=latest.giftName||match.giftName;}
         }
         localStorage.setItem('switchToJoyGifts',JSON.stringify(current));
         const match=receipt?.gifts?.find(item=>item.code===gift.code);
         if(match){
           match.redeemedAt=latest.redeemedAt;
+          match.giftName=latest.giftName||match.giftName;
           localStorage.setItem('switchToJoyTicket',JSON.stringify(receipt));
         }
         updateCountdown();
@@ -333,7 +344,7 @@ async function refreshTicket(){
     if(sameTicket()){
       for(const gift of ticket.gifts||[]){
         const previous=receipt.gifts?.find(item=>item.code===gift.code);
-        if(previous?.redeemedAt&&!gift.redeemedAt)gift.redeemedAt=previous.redeemedAt;
+        if(previous?.redeemedAt&&!gift.redeemedAt){gift.redeemedAt=previous.redeemedAt;gift.giftName=previous.giftName;}
       }
       receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); rememberGifts(ticket); updateCountdown();
     }
