@@ -4,21 +4,21 @@ const staff=location.pathname.endsWith('/staff.html');
 if(staff)document.body.classList.add('staff-page');
 const gameNames=['Mario Kart','Sports','Pico Park','Rabbids'];
 const gameImages=['mario-kart.png','sports.png','pico-park.png','rabbids.png'];
-let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false;
+let game=0,pax=1,queues=[],connected=false,receipt=null,busy=false,couponRate=5;
 const boothChoices=[1,2,3],selectedBooths={};
 const rm=n=>n+' coupons';
 function shell(){
   app.innerHTML=`<header><div class="brand"><img class="brand-logo" src="./images/agape-logo.png?v=22" alt="Agape">Christmas Carnival</div><span id="live" class="live offline">Connecting</span></header>`+(staff?`
   <h1>Staff dashboard</h1><p>Manage live game queues.</p>
-  <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
-  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a> · <a href="./gift-inventory-manager.html">Gift inventory setup</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
+  <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. The coupon rate for new tickets can be changed in Gift & coupon settings.</p></section>
+  <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a> · <a href="./gift-inventory-manager.html?v=2">Gift &amp; coupon settings</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
   <section class="panel"><h2>Queue reset</h2><p>Clear all game tickets and completed totals, and invalidate all gift vouchers. Remaining gift stock is kept. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
   <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear queues and totals, and invalidate all gift vouchers.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
   <div class="foot"><a href="./">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
-  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div><button class="clearRedeemed" id="clearSavedRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p>5 coupons per person</p>
+  <section class="panel" id="savedGifts" hidden><h2>My gift vouchers</h2><div id="savedGiftList"></div><button class="clearRedeemed" id="clearSavedRedeemed" type="button" hidden>Clear redeemed vouchers</button></section><section class="panel" id="ticketForm"><h2>Get a ticket</h2><p id="couponRateLabel">5 coupons per person</p>
   <div class="field">Choose a game</div><div class="games" id="games"></div>
   <div class="field">Number of players (max 4)</div><div class="stepper"><button id="minus" aria-label="Decrease players">−</button><span id="pax"></span><button id="plus" aria-label="Increase players">+</button></div>
   <p class="warning">⚠ Once your number is called, you have 5 minutes to proceed to the game.</p>
@@ -52,7 +52,8 @@ function renderForm(){
   document.querySelector('#games').innerHTML=[0,1,2,3].map(i=>`<button class="${game===i?'selected':''}" data-game="${i}" aria-pressed="${game===i}"><img src="./images/${gameImages[i]}?v=22" alt=""><span>${gameNames[i]}</span></button>`).join('');
   document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{game=Number(b.dataset.game);renderForm()});
   document.querySelector('#pax').textContent=pax;
-  document.querySelector('#total').textContent=rm(pax*5);
+  document.querySelector('#couponRateLabel').textContent=rm(couponRate)+' per person';
+  document.querySelector('#total').textContent=rm(pax*couponRate);
   document.querySelector('#minus').disabled=pax===1;
   document.querySelector('#plus').disabled=pax===4;
 }
@@ -482,5 +483,5 @@ function removeResetVouchers(snapshot){
   }
 }
 const stream=queueStream();
-stream.onmessage=e=>{queues=JSON.parse(e.data);removeResetVouchers(queues);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
+stream.onmessage=e=>{queues=JSON.parse(e.data);const updatedRate=Number(queues[0]?.couponsPerPlayer);if(Number.isInteger(updatedRate)&&updatedRate!==couponRate){couponRate=updatedRate;if(!staff)renderForm()}removeResetVouchers(queues);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
 stream.onerror=()=>{connected=false;const el=document.querySelector('#live');el.textContent='Reconnecting';el.className='live offline'};
