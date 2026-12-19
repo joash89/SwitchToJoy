@@ -8,12 +8,15 @@ const queueSignals=supabase.channel('switchtojoy-refresh');
 let refreshQueue=()=>{};
 queueSignals
   .on('broadcast',{event:'queue-changed'},()=>refreshQueue())
+  .on('broadcast',{event:'gift-revealed'},({payload})=>window.dispatchEvent(new CustomEvent('gift-revealed',{detail:payload?.redeemedAt})))
   .on('broadcast',{event:'gift-changed'},()=>{
     if(!document.hidden){
       window.dispatchEvent(new Event('gift-changed'));
       refreshQueue();
     }
   }).subscribe();
+
+window.notifyGiftRevealed=redeemedAt=>queueSignals.send({type:"broadcast",event:"gift-revealed",payload:{redeemedAt}}).catch(()=>{});
 
 window.queueFetch=async function(path,options={}){
   const url=new URL(path,location.href);
@@ -81,6 +84,6 @@ window.queueStream=function(){
   setTimeout(refresh,0);
   return stream;
 };
-if(location.pathname.endsWith('/gift-spin.html')) await import('./gift-spin.js?v=10');
+if(location.pathname.endsWith('/gift-spin.html')) await import('./gift-spin.js?v=11');
 else if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=6');
-else await import('./app.js?v=42');
+else await import('./app.js?v=43');

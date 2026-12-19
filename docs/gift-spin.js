@@ -143,6 +143,7 @@ async function displayResult(gift,animate=false){
   $('#answer').textContent=name;
   if(animate)await new Promise(resolve=>setTimeout(resolve,1000));
   if(!result.open)result.showModal();
+  if(gift.redeemedAt)window.notifyGiftRevealed(gift.redeemedAt);
 }
 async function loadAvailableGifts(){
   try{

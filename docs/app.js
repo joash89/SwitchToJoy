@@ -140,6 +140,10 @@ function showGiftQR(gift,source){
   dialog.dataset.giftCode=gift.code;
   if(!dialog.open)dialog.showModal();
 }
+const revealedGiftTimes=new Set();
+function giftResultReady(gift){
+  return !gift.redeemedAt||revealedGiftTimes.has(gift.redeemedAt)||Date.now()-Date.parse(gift.redeemedAt)>=5500;
+}
 function giftList(element,gifts){
   const dialog=document.querySelector('#giftQRDialog');
   if(dialog?.open&&gifts.some(gift=>gift.code===dialog.dataset.giftCode&&gift.redeemedAt)){
@@ -147,7 +151,7 @@ function giftList(element,gifts){
     dialog.querySelector('h2').textContent='Redeemed';
     dialog.querySelector('p').textContent='This gift voucher has been redeemed.';
   }
-  const signature=JSON.stringify(gifts);
+  const signature=JSON.stringify(gifts.map(gift=>[gift,giftResultReady(gift)]));
   if(element.dataset.gifts===signature)return;
   element.dataset.gifts=signature;
   element.replaceChildren();
@@ -157,7 +161,7 @@ function giftList(element,gifts){
     const code=document.createElement('strong');
     code.textContent=gift.code;
     const label=document.createElement('span');
-    label.textContent=gift.redeemedAt?('Redeemed'+(gift.giftName?' · '+gift.giftName:'')):'Show at gift counter';
+    label.textContent=gift.redeemedAt?(giftResultReady(gift)?('Redeemed'+(gift.giftName?' · '+gift.giftName:'')):'Revealing your gift…'):'Show at gift counter';
     if(!gift.redeemedAt && /^GIFT-(?:[A-Z0-9]{5}|[A-F0-9]{12})$/.test(gift.code)){
       const qr=document.createElement('img');
       qr.className='giftQR';
@@ -234,7 +238,7 @@ function renderSavedGifts(){
   const panel=document.querySelector('#savedGifts');
   if(!panel)return;
   const gifts=visibleGifts(Object.values(savedGifts()).flat());
-  document.querySelector('#clearSavedRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt);
+  document.querySelector('#clearSavedRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt&&giftResultReady(gift));
   panel.hidden=!gifts.length||!!receipt&&!document.querySelector('#receipt').hidden;
   giftList(document.querySelector('#savedGiftList'),gifts);
 }
@@ -368,7 +372,7 @@ function updateCountdown(){
     timer.textContent='';
     const gifts=visibleGifts(receipt.gifts||[]);
     document.querySelector('#ticketGifts').hidden=!gifts.length;
-    document.querySelector('#clearTicketRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt);
+    document.querySelector('#clearTicketRedeemed').hidden=!gifts.some(gift=>gift.redeemedAt&&giftResultReady(gift));
     giftList(document.querySelector('#ticketGiftList'),gifts);
     return;
   }
@@ -411,7 +415,11 @@ async function refreshTicket(){
     }
   }
 }
-setInterval(updateCountdown,1000);
+setInterval(()=>{updateCountdown();if(!staff&&!document.hidden)renderSavedGifts()},1000);
+window.addEventListener('gift-revealed',event=>{
+  if(event.detail)revealedGiftTimes.add(event.detail);
+  if(!staff){updateCountdown();renderSavedGifts()}
+});
 window.addEventListener('queue-changed',refreshTicket);
 window.addEventListener('gift-changed',refreshSavedGiftStatus);
 window.addEventListener('storage',event=>{
