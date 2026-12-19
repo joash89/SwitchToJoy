@@ -15,6 +15,11 @@ function drawWheel(){
   const parts=inventory.flatMap((item,index)=>grouped?
     [{name:item.name,count:item.stock,index}]:
     Array.from({length:item.stock},()=>({name:item.name,count:1,index})));
+  // Shuffle only the visual stock blocks; quantities and gift allocation remain unchanged.
+  for(let i=parts.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [parts[i],parts[j]]=[parts[j],parts[i]];
+  }
   c.setTransform(1,0,0,1,900,900);
   function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
   dot(0,0,900,'#fff7df');dot(0,0,877,'#de314a');dot(0,0,806,'#ffcf65');
