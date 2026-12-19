@@ -13,8 +13,8 @@ function shell(){
   <section class="panel"><h2>Completed totals</h2><div id="stafftotals" class="totalsgrid"></div><p class="muted">Based on completed tickets. Coupons are calculated at 5 per player.</p></section>
   <section class="panel"><h2>Gift vouchers</h2><div id="giftTotals" class="totalsgrid"></div><div id="giftInventory"></div><p><a href="./gift-counter.html">Open gift counter</a></p></section><section class="panel"><h2>TV stations</h2><div id="boothStatus" class="boothStatus"></div></section><div id="staffgrid" class="staffgrid"></div><div id="error" class="error" role="alert"></div>
   <section class="panel"><h2>Activity report</h2><p class="muted">All recorded tickets since the last reset. Coupons count completed tickets only.</p><div id="report" class="reportwrap"></div><button id="exportReport">Download CSV</button></section>
-  <section class="panel"><h2>Queue reset</h2><p>Clear all tickets and completed totals for every game. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
-  <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear all queues and totals.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
+  <section class="panel"><h2>Queue reset</h2><p>Clear all game tickets, completed totals and gift voucher records. Remaining gift stock is kept. This cannot be undone.</p><button id="resetOpen" class="cancel">Reset all queues</button></section>
+  <dialog id="resetDialog"><form id="resetForm"><h2>Confirm reset</h2><p>Enter the reset password to permanently clear queues, totals and all gift vouchers.</p><label for="resetPassword">Password</label><input id="resetPassword" type="password" required autocomplete="off"><p id="resetError" class="error" role="alert"></p><div class="dialogActions"><button type="button" id="resetClose">Cancel</button><button class="primary" type="submit">Confirm reset</button></div></form></dialog>
   <div class="foot"><a href="./">Customer page</a></div>`:`
   <section class="hero"><div class="eyebrow">Live queue</div><h1>Switch To Joy</h1><p>Join the queue now to secure your spot!</p></section>
   <section><h2>Now calling</h2><div id="cards" class="cards"></div></section>
@@ -162,6 +162,17 @@ async function refreshSavedGiftStatus(){
     for(const gift of pending.values()){
       try{
         const response=await queueFetch('/api/gift/check',{method:'POST',body:JSON.stringify({code:gift.code})});
+        if(response.status===404){
+          const current=savedGifts();
+          for(const key of Object.keys(current)){
+            current[key]=current[key].filter(item=>item.code!==gift.code);
+            if(!current[key].length)delete current[key];
+          }
+          localStorage.setItem('switchToJoyGifts',JSON.stringify(current));
+          if(receipt?.gifts)receipt.gifts=receipt.gifts.filter(item=>item.code!==gift.code);
+          renderSavedGifts();
+          continue;
+        }
         if(!response.ok)continue;
         const latest=await response.json();
         if(!latest.redeemedAt)continue;
@@ -383,6 +394,36 @@ if(!staff){
       refreshTicket();
     }}catch{}
 }
+function removeResetVouchers(snapshot){
+  if(staff)return;
+  const reset=Date.parse(snapshot[0]?.resetAt);
+  if(!Number.isFinite(reset))return;
+  const history=savedGifts();
+  let changed=false;
+  for(const key of Object.keys(history)){
+    const created=Date.parse(key.slice(key.indexOf('|')+1));
+    if(Number.isFinite(created)&&created<=reset){delete history[key];changed=true}
+  }
+  if(changed){
+    localStorage.setItem('switchToJoyGifts',JSON.stringify(history));
+    const dialog=document.querySelector('#giftQRDialog');
+    if(dialog?.open)dialog.close();
+    renderSavedGifts();
+  }
+  if(receipt&&Date.parse(receipt.created)<=reset){
+    receipt.status='missing';
+    receipt.gifts=[];
+    localStorage.removeItem('switchToJoyTicket');
+    const banner=document.querySelector('#resumeBanner');
+    if(banner){
+      banner.remove();document.querySelector('#ticketForm').hidden=false;receipt=null;renderSavedGifts();
+    }else{
+      const section=document.querySelector('#ticketGifts');
+      if(section)section.hidden=true;
+      updateCountdown();
+    }
+  }
+}
 const stream=queueStream();
-stream.onmessage=e=>{queues=JSON.parse(e.data);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
+stream.onmessage=e=>{queues=JSON.parse(e.data);removeResetVouchers(queues);connected=true;const el=document.querySelector('#live');el.textContent='● Live';el.className='live';renderQueues();refreshTicket()};
 stream.onerror=()=>{connected=false;const el=document.querySelector('#live');el.textContent='Reconnecting';el.className='live offline'};

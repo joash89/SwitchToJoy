@@ -81,4 +81,4 @@ window.queueStream=function(){
   return stream;
 };
 if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=4');
-else await import('./app.js?v=35');
+else await import('./app.js?v=36');
