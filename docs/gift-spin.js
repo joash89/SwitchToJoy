@@ -112,6 +112,7 @@ async function alignRecordedGift(gift,animate=false){
   if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     // Keep the same angular velocity when the continuous rotation enters its final slowdown.
     if(distance<100)distance+=360;
+    distance+=360; // One extra decelerating revolution adds about 1.2 seconds.
     const initial=angle;
     const duration=2*distance/rotationSpeed*1000;
     await new Promise(resolve=>{
@@ -140,6 +141,7 @@ async function displayResult(gift,animate=false){
   $('#assignedGift').textContent=name;
   $('#assignedGift').classList.add('revealed');
   $('#answer').textContent=name;
+  if(animate)await new Promise(resolve=>setTimeout(resolve,1800));
   if(!result.open)result.showModal();
 }
 async function loadAvailableGifts(){
@@ -205,6 +207,8 @@ spin.onclick=async()=>{
   }finally{stopContinuousSpin();busy=false;$('#back').classList.remove('isBusy')}
 };
 $('#done').onclick=()=>{location.href='./gift-counter.html'};
+$('#viewWheel').onclick=()=>{result.close();$('#showResult').hidden=false;};
+$('#showResult').onclick=()=>{result.showModal();$('#showResult').hidden=true;};
 drawWheel();
 const inventoryReady=loadAvailableGifts();
 verifyGift();
