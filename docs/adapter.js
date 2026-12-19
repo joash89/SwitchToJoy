@@ -4,6 +4,10 @@ const supabase=createClient(
   'sb_publishable_o6kbd71TaJcMn5CwdX3TbQ_DZC6qGMi'
 );
 
+const queueSignals=supabase.channel('switchtojoy-refresh');
+let refreshQueue=()=>{};
+queueSignals.on('broadcast',{event:'queue-changed'},()=>refreshQueue()).subscribe();
+
 window.queueFetch=async function(path,options={}){
   const url=new URL(path,location.href);
   const body=options.body?JSON.parse(options.body):{};
@@ -28,6 +32,11 @@ window.queueFetch=async function(path,options={}){
     console.error('Queue database request failed',error.message);
     return new Response(JSON.stringify({error:'Queue service unavailable. Please try again.'}),{status:503});
   }
+  if(data.status>=200&&data.status<300&&['issue','next','resolve','reset','cancel','gift_redeem'].includes(action)){
+    refreshQueue();
+    // Send a notification after the database confirms the change. Each device reads its own ticket.
+    queueSignals.send({type:'broadcast',event:'queue-changed',payload:{}}).catch(()=>{});
+  }
   return new Response(JSON.stringify(data.body),{status:data.status||200,headers:{'Content-Type':'application/json'}});
 };
 
@@ -45,15 +54,24 @@ window.queueStream=function(){
     }catch{stream.onerror?.()}
     finally{running=false;if(again){again=false;refresh()}}
   }
-  supabase.channel('switchtojoy-state')
-    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'switchtojoy_state'},refresh)
-    .on('postgres_changes',{event:'*',schema:'public',table:'switchtojoy_tickets'},refresh)
-    .subscribe(status=>{if(status==='SUBSCRIBED')refresh();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')stream.onerror?.()});
+  refreshQueue=()=>{
+    if(!document.hidden){
+      window.dispatchEvent(new Event('queue-changed'));
+      refresh();
+    }
+  };
+  // Separate subscriptions allow the old and new database schemas to work independently.
+  supabase.channel('switchtojoy-legacy-state')
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'switchtojoy_state'},refreshQueue)
+    .subscribe(status=>{if(status==='SUBSCRIBED')refreshQueue()});
+  supabase.channel('switchtojoy-ticket-state')
+    .on('postgres_changes',{event:'*',schema:'public',table:'switchtojoy_tickets'},refreshQueue)
+    .subscribe(status=>{if(status==='SUBSCRIBED')refreshQueue()});
   // Also refresh for timer expiry and after a browser resumes from sleep.
-  setInterval(()=>{if(!document.hidden)refresh()},12000+Math.floor(Math.random()*3000));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+  setInterval(()=>{if(!document.hidden)refresh()},8000+Math.floor(Math.random()*2000));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshQueue()});
   setTimeout(refresh,0);
   return stream;
 };
 if(location.pathname.endsWith('/gift-counter.html')) await import('./gift-counter.js?v=3');
-else await import('./app.js?v=32');
+else await import('./app.js?v=33');

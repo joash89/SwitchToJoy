@@ -283,15 +283,19 @@ function updateCountdown(){
   const seconds=Math.max(0,Math.ceil((Date.parse(receipt.calledAt)+300000-Date.now())/1000));
   status.textContent='Your number is called. Please proceed to the game. Time remaining:';
   timer.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-  if(seconds===0)refreshTicket();
+
 }
+let ticketRefreshing=false,ticketRefreshAgain=false;
 async function refreshTicket(){
   if(!receipt)return;
-  const number=receipt.number;
+  if(ticketRefreshing){ticketRefreshAgain=true;return}
+  ticketRefreshing=true;
+  const number=receipt.number,created=receipt.created;
+  const sameTicket=()=>receipt?.number===number&&receipt.created===created;
   try{
-    const response=await queueFetch('/api/tickets/'+number+'?created='+encodeURIComponent(receipt.created));
+    const response=await queueFetch('/api/tickets/'+number+'?created='+encodeURIComponent(created));
     if(response.status===404){
-      if(receipt?.number===number){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');
+      if(sameTicket()){receipt.status='missing';localStorage.removeItem('switchToJoyTicket');
         if(document.querySelector('#resumeBanner')){
           document.querySelector('#resumeBanner').remove();document.querySelector('#ticketForm').hidden=false;receipt=null;
         }else updateCountdown()}
@@ -299,10 +303,22 @@ async function refreshTicket(){
     }
     if(!response.ok)return;
     const ticket=await response.json();
-    if(receipt?.number===number){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); rememberGifts(ticket); updateCountdown()}
+    if(sameTicket()){receipt=ticket;localStorage.setItem('switchToJoyTicket',JSON.stringify(ticket)); rememberGifts(ticket); updateCountdown()}
   }catch{}
+  finally{
+    ticketRefreshing=false;
+    if(ticketRefreshAgain){
+      ticketRefreshAgain=false;
+      refreshTicket();
+    }
+  }
 }
 setInterval(updateCountdown,1000);
+window.addEventListener('queue-changed',refreshTicket);
+// A focused ticket refresh is the backup when the realtime notification is delayed.
+setInterval(()=>{
+  if(!document.hidden&&receipt&&['waiting','called'].includes(receipt.status))refreshTicket();
+},3000+Math.floor(Math.random()*1000));
 const selected=Number(new URLSearchParams(location.search).get('game'));
 if(selected>=1&&selected<=4&&Number.isInteger(selected))game=selected-1;
 shell();
